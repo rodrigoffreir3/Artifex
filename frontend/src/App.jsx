@@ -15,21 +15,23 @@ import 'reactflow/dist/style.css';
 import { Cpu, Zap, Activity, Server, Play, Code2, Save, Terminal, Square, Trash2 } from 'lucide-react';
 import Editor from '@monaco-editor/react';
 
-// --- NOVO: RENDERIZADOR DE HARDWARE PREMIUM ---
-const HardwareRenderer = ({ label, isHigh }) => {
+// --- RENDERIZADOR DE HARDWARE PREMIUM ---
+// 🔥 ALTERAÇÃO 1: pwmValue adicionado como prop (padrão 0)
+// Usado pelo LED para animar brilho proporcional ao duty cycle (0–255)
+const HardwareRenderer = ({ label, isHigh, pwmValue = 0 }) => {
   const name = label ? label.toUpperCase() : '';
 
-  // 1. O Famoso Sensor HC-SR04 (Ultrassônico)
+  // 1. HC-SR04 (Ultrassônico)
   if (name.includes('HC-SR04') || name.includes('ULTRASSÔNICO')) {
     return (
       <div className="w-24 h-12 bg-blue-600 rounded-sm border-2 border-blue-800 flex flex-col justify-center items-center relative shadow-lg">
         <div className="text-[6px] text-white font-mono absolute top-0.5">HC-SR04</div>
         <div className="flex w-full justify-around mt-2">
           <div className="w-8 h-8 rounded-full bg-gray-200 border-[3px] border-gray-400 flex items-center justify-center shadow-inner">
-             <div className="w-3 h-3 rounded-full bg-gray-800 opacity-80 grid place-items-center"><div className="w-1 h-1 bg-gray-900 rounded-full"></div></div>
+            <div className="w-3 h-3 rounded-full bg-gray-800 opacity-80 grid place-items-center"><div className="w-1 h-1 bg-gray-900 rounded-full"></div></div>
           </div>
           <div className="w-8 h-8 rounded-full bg-gray-200 border-[3px] border-gray-400 flex items-center justify-center shadow-inner">
-             <div className="w-3 h-3 rounded-full bg-gray-800 opacity-80 grid place-items-center"><div className="w-1 h-1 bg-gray-900 rounded-full"></div></div>
+            <div className="w-3 h-3 rounded-full bg-gray-800 opacity-80 grid place-items-center"><div className="w-1 h-1 bg-gray-900 rounded-full"></div></div>
           </div>
         </div>
         <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
@@ -42,18 +44,18 @@ const HardwareRenderer = ({ label, isHigh }) => {
     );
   }
 
-  // 2. Arduino Uno R3 (Tailwind Otimizado)
+  // 2. Arduino Uno R3
   if (name.includes('ARDUINO')) {
     return (
       <div className="w-32 h-24 bg-teal-700 rounded-lg border-2 border-teal-900 relative shadow-xl overflow-hidden p-2">
-         <div className="w-6 h-8 bg-gray-300 border border-gray-400 absolute top-2 -left-0.5 rounded-r flex flex-col justify-around py-1"><div className="h-px w-full bg-gray-400"></div><div className="h-px w-full bg-gray-400"></div></div>
-         <div className="w-6 h-6 bg-black absolute bottom-2 -left-0.5 rounded-r"></div>
-         <div className="w-16 h-5 bg-gray-900 absolute right-4 bottom-4 rounded-sm border border-gray-700 flex justify-around px-1 items-center">
-             <div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div>
-         </div>
-         <div className="h-2 w-16 bg-gray-900 absolute top-1 right-2 flex justify-around"><div className="w-0.5 h-full bg-gray-500"></div><div className="w-0.5 h-full bg-gray-500"></div><div className="w-0.5 h-full bg-gray-500"></div></div>
-         <div className="text-white font-bold text-xs absolute top-8 left-8 rotate-90 tracking-widest opacity-80">UNO</div>
-         <span className="text-[10px] text-white absolute bottom-1 right-1 opacity-50">MakerLab</span>
+        <div className="w-6 h-8 bg-gray-300 border border-gray-400 absolute top-2 -left-0.5 rounded-r flex flex-col justify-around py-1"><div className="h-px w-full bg-gray-400"></div><div className="h-px w-full bg-gray-400"></div></div>
+        <div className="w-6 h-6 bg-black absolute bottom-2 -left-0.5 rounded-r"></div>
+        <div className="w-16 h-5 bg-gray-900 absolute right-4 bottom-4 rounded-sm border border-gray-700 flex justify-around px-1 items-center">
+          <div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div>
+        </div>
+        <div className="h-2 w-16 bg-gray-900 absolute top-1 right-2 flex justify-around"><div className="w-0.5 h-full bg-gray-500"></div><div className="w-0.5 h-full bg-gray-500"></div><div className="w-0.5 h-full bg-gray-500"></div></div>
+        <div className="text-white font-bold text-xs absolute top-8 left-8 rotate-90 tracking-widest opacity-80">UNO</div>
+        <span className="text-[10px] text-white absolute bottom-1 right-1 opacity-50">MakerLab</span>
       </div>
     );
   }
@@ -63,40 +65,55 @@ const HardwareRenderer = ({ label, isHigh }) => {
     return (
       <div className="w-16 h-20 relative flex flex-col items-center pt-4">
         <div className={`w-14 h-3 bg-white rounded-full border border-gray-300 absolute top-2 z-10 transition-transform duration-300 ease-in-out ${isHigh ? 'rotate-90' : 'rotate-0'}`}>
-           <div className="w-2 h-2 bg-gray-400 rounded-full mx-auto mt-0.5"></div>
+          <div className="w-2 h-2 bg-gray-400 rounded-full mx-auto mt-0.5"></div>
         </div>
         <div className="w-12 h-14 bg-blue-500 rounded-sm border border-blue-700 shadow-md relative">
-           <div className="w-full h-4 bg-blue-600 mt-2 border-y border-blue-700"></div>
-           <div className="text-[8px] text-white font-bold text-center mt-2">SG90</div>
+          <div className="w-full h-4 bg-blue-600 mt-2 border-y border-blue-700"></div>
+          <div className="text-[8px] text-white font-bold text-center mt-2">SG90</div>
         </div>
         <div className="w-4 h-8 border-l-2 border-orange-500 border-r-2 border-brown-700 absolute -bottom-4 right-2 opacity-80">
-            <div className="w-0.5 h-full bg-red-500 mx-auto"></div>
+          <div className="w-0.5 h-full bg-red-500 mx-auto"></div>
         </div>
       </div>
     );
   }
 
-  // 4. LED 
+  // 4. LED
+  // 🔥 ALTERAÇÃO 2: LED agora suporta brilho proporcional via PWM
+  // - Se pwmValue > 0: intensidade = pwmValue / 255 (0.0 → 1.0)
+  // - Se isHigh sem PWM: brilho máximo (fallback digital)
+  // - Shadow e opacity escalam com a intensidade
   if (name.includes('LED')) {
+    const intensity = pwmValue > 0 ? pwmValue / 255 : (isHigh ? 1 : 0);
+    const glowRadius = Math.round(25 * intensity);
+    const glowAlpha = (Math.round(intensity * 100) / 100).toFixed(2);
+    const isActive = isHigh || pwmValue > 0;
+
     return (
       <div className="flex flex-col items-center">
-         <div className={`w-8 h-8 rounded-full border-b-2 border-red-900 transition-all duration-75 ${isHigh ? 'bg-red-500 shadow-[0_0_25px_rgba(239,68,68,1)]' : 'bg-red-800 shadow-none'}`}>
-            <div className="w-3 h-3 bg-white opacity-40 rounded-full ml-1 mt-1"></div>
-         </div>
-         <div className="w-10 h-2 bg-red-900 rounded-b-md border-b-2 border-red-950"></div>
-         <div className="flex gap-2 mt-0">
-            <div className="w-1 h-6 bg-zinc-400 rounded-b"></div> 
-            <div className="w-1 h-8 bg-zinc-400 rounded-b"></div> 
-         </div>
+        <div
+          className={`w-8 h-8 rounded-full border-b-2 border-red-900 transition-all duration-75 ${isActive ? 'bg-red-500' : 'bg-red-800'}`}
+          style={{
+            boxShadow: isActive ? `0 0 ${glowRadius}px rgba(239,68,68,${glowAlpha})` : 'none',
+            opacity: 0.3 + intensity * 0.7,
+          }}
+        >
+          <div className="w-3 h-3 bg-white opacity-40 rounded-full ml-1 mt-1"></div>
+        </div>
+        <div className="w-10 h-2 bg-red-900 rounded-b-md border-b-2 border-red-950"></div>
+        <div className="flex gap-2 mt-0">
+          <div className="w-1 h-6 bg-zinc-400 rounded-b"></div>
+          <div className="w-1 h-8 bg-zinc-400 rounded-b"></div>
+        </div>
       </div>
     );
   }
 
-  // Fallback 
+  // Fallback
   return (
     <div className={`w-20 h-20 rounded shadow-lg border-2 flex items-center justify-center flex-col transition-colors ${isHigh ? 'bg-emerald-800 border-emerald-500' : 'bg-slate-800 border-slate-600'}`}>
-        <Cpu size={32} className={isHigh ? 'text-emerald-300' : 'text-slate-400'} />
-        <span className="text-[10px] text-center mt-2 font-bold px-1 text-slate-300">{label}</span>
+      <Cpu size={32} className={isHigh ? 'text-emerald-300' : 'text-slate-400'} />
+      <span className="text-[10px] text-center mt-2 font-bold px-1 text-slate-300">{label}</span>
     </div>
   );
 };
@@ -112,15 +129,17 @@ const NodeIcon = ({ iconName }) => {
   }
 };
 
+// 🔥 ALTERAÇÃO 3: MakerNode passa pwmValue pro HardwareRenderer
 const MakerNode = ({ data }) => {
-  const isHigh = data.isHigh || false; 
+  const isHigh = data.isHigh || false;
+  const pwmValue = data.pwmValue || 0;
 
   return (
     <div className="relative group cursor-pointer flex justify-center items-center">
       <Handle type="target" position={Position.Top} className="w-3 h-3 bg-slate-400 border-2 border-slate-700 hover:scale-150 transition-transform z-20 pointer-events-auto" />
-      
-      <HardwareRenderer label={data.label} isHigh={isHigh} />
-      
+
+      <HardwareRenderer label={data.label} isHigh={isHigh} pwmValue={pwmValue} />
+
       <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none border border-slate-700 z-30">
         {data.label}
       </div>
@@ -130,7 +149,6 @@ const MakerNode = ({ data }) => {
   );
 };
 
-// 🔥 CORREÇÃO 1: nodeTypes fora do componente (resolve o aviso amarelo) e usando tipo "maker"
 const initialNodeTypes = { maker: MakerNode };
 
 const Sidebar = () => {
@@ -150,7 +168,6 @@ const Sidebar = () => {
   }, []);
 
   const onDragStart = (event, nodeType, label, icon) => {
-    // 🔥 CORREÇÃO 2: Envia o tipo 'maker' no arraste (para não usar o default e remover o fundo)
     event.dataTransfer.setData('application/reactflow', JSON.stringify({ nodeType: 'maker', label, icon }));
     event.dataTransfer.effectAllowed = 'move';
   };
@@ -187,7 +204,7 @@ const Sidebar = () => {
               </div>
               {comp.spec_sheet && (
                 <div className="text-[9px] font-mono text-slate-500 bg-slate-950/50 px-2 py-1 rounded border border-white/5 uppercase">
-                  {comp.spec_sheet.vcc ? `VCC: ${comp.spec_sheet.vcc}V` : ''} 
+                  {comp.spec_sheet.vcc ? `VCC: ${comp.spec_sheet.vcc}V` : ''}
                   {comp.spec_sheet.logic ? ` | Logic: ${comp.spec_sheet.logic}V` : ''}
                 </div>
               )}
@@ -206,7 +223,7 @@ const MakerStudio = () => {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [reactFlowInstance, setReactFlowInstance] = useState(null);
-  
+
   const defaultCode = `# Maker Lab Studio
 import RPi.GPIO as GPIO
 import time
@@ -233,15 +250,14 @@ while True:
         ultimo_estado = estado_botao
         
     time.sleep(0.1)`;
-  
+
   const [code, setCode] = useState(defaultCode);
   const [logs, setLogs] = useState(["[SISTEMA]: Inicializando Ambiente Maker Lab..."]);
   const [isSimulating, setIsSimulating] = useState(false);
 
   const lastClickRef = useRef(0);
-  const pin14StateRef = useRef(0); 
+  const pin14StateRef = useRef(0);
 
-  // 🔥 CORREÇÃO 1: Usando a constante definida externamente
   const nodeTypes = useMemo(() => initialNodeTypes, []);
 
   useEffect(() => {
@@ -251,48 +267,93 @@ while True:
   useEffect(() => {
     socketRef.current = new WebSocket('ws://localhost:8080/ws/lab');
     socketRef.current.onopen = () => setLogs(prev => [...prev, "[SISTEMA]: Conectado ao Orquestrador Go."]);
-    
+
     socketRef.current.onmessage = (event) => {
-        try {
-            const data = JSON.parse(event.data);
-            
-            if (data.status === "finished") {
-                setIsSimulating(false);
-                return;
-            }
+      try {
+        const data = JSON.parse(event.data);
 
-            if (data.status === "gpio_update") {
-                const isHigh = data.message.includes("-> 1");
-                const isPin15 = data.message.includes("PIN 15"); 
-                
-                setNodes((nds) => nds.map((node) => {
-                    const label = node.data.label ? node.data.label.toUpperCase() : '';
-                    if (label.includes("LED") || (isPin15 && label.includes("SERVO"))) {
-                        return { 
-                            ...node, 
-                            data: { ...node.data, isHigh: isHigh } 
-                        };
-                    }
-                    return node;
-                }));
-                return; 
-            }
-
-            let prefix = "";
-            if (data.status === "stdout") prefix = "[HW]: ";
-            else if (data.status === "stderr") prefix = "[ERRO]: ";
-            else if (data.status === "system") prefix = "[GO]: ";
-            
-            if (data.message && data.message.trim() !== "") {
-                setLogs(prev => [...prev, `${prefix}${data.message}`]);
-            }
-        } catch (e) {
-            console.error(e);
+        if (data.status === "finished") {
+          setIsSimulating(false);
+          return;
         }
+
+        // =====================================================
+        // 🔥 ALTERAÇÃO 4: Handler gpio_update reescrito
+        //
+        // Protocolo de Sinais Universal — novos formatos:
+        //   [GPIO_ACTION]: PIN {pin}_D_{0|1}
+        //   [PWM_ACTION]:  PIN {pin} -> ANALOG {value}
+        //   [PWM_ACTION]:  PIN {pin}_PWM_{value}_{duty}
+        //
+        // Os dois tipos são roteados separadamente para que
+        // o React possa animar de formas distintas:
+        //   - GPIO_ACTION → liga/desliga (isHigh boolean)
+        //   - PWM_ACTION  → brilho/intensidade (pwmValue 0–255)
+        // =====================================================
+        if (data.status === "gpio_update") {
+          const msg = data.message;
+
+          if (msg.startsWith("[GPIO_ACTION]:")) {
+            // Formato: [GPIO_ACTION]: PIN 13_D_1
+            const match = msg.match(/PIN (\d+)_D_([01])/);
+            if (match) {
+              const pin = parseInt(match[1]);
+              const isHigh = match[2] === "1";
+
+              setNodes((nds) => nds.map((node) => {
+                const label = node.data.label ? node.data.label.toUpperCase() : '';
+                if (label.includes("LED") || (pin === 15 && label.includes("SERVO"))) {
+                  return { ...node, data: { ...node.data, isHigh } };
+                }
+                return node;
+              }));
+            }
+
+          } else if (msg.startsWith("[PWM_ACTION]:")) {
+            // Formato A: [PWM_ACTION]: PIN 9 -> ANALOG 128
+            // Formato B: [PWM_ACTION]: PIN 9_PWM_128_50
+            const analogMatch = msg.match(/PIN (\d+) -> ANALOG ([\d.]+)/);
+            const pwmMatch = msg.match(/PIN (\d+)_PWM_(\d+)_(\d+)/);
+
+            let pin, pwmValue;
+            if (analogMatch) {
+              pin = parseInt(analogMatch[1]);
+              pwmValue = parseFloat(analogMatch[2]);
+            } else if (pwmMatch) {
+              pin = parseInt(pwmMatch[1]);
+              pwmValue = parseInt(pwmMatch[2]);
+            }
+
+            if (pin !== undefined) {
+              setNodes((nds) => nds.map((node) => {
+                const label = node.data.label ? node.data.label.toUpperCase() : '';
+                // LED com PWM: brilho proporcional ao valor (0–255)
+                if (label.includes("LED")) {
+                  return { ...node, data: { ...node.data, pwmValue, isHigh: pwmValue > 0 } };
+                }
+                return node;
+              }));
+            }
+          }
+
+          return;
+        }
+
+        let prefix = "";
+        if (data.status === "stdout") prefix = "[HW]: ";
+        else if (data.status === "stderr") prefix = "[ERRO]: ";
+        else if (data.status === "system") prefix = "[GO]: ";
+
+        if (data.message && data.message.trim() !== "") {
+          setLogs(prev => [...prev, `${prefix}${data.message}`]);
+        }
+      } catch (e) {
+        console.error(e);
+      }
     };
-    
+
     socketRef.current.onclose = () => setLogs(prev => [...prev, "[SISTEMA]: Conexão com o Orquestrador encerrada."]);
-    return () => { if(socketRef.current) socketRef.current.close(); };
+    return () => { if (socketRef.current) socketRef.current.close(); };
   }, [setNodes]);
 
   useEffect(() => {
@@ -300,11 +361,10 @@ while True:
       .then(response => {
         const data = response.data;
         if (data.circuit_data?.nodes) {
-          // 🔥 CORREÇÃO 3: Forçamos as peças salvas a virarem 'maker' e removemos o estilo antigo (caixa branca) 🔥
           const cleanedNodes = data.circuit_data.nodes.map(n => ({
             ...n,
             type: 'maker',
-            style: {} 
+            style: {}
           }));
           setNodes(cleanedNodes);
           setEdges(data.circuit_data.edges || []);
@@ -315,28 +375,31 @@ while True:
       .catch(error => { console.error(error); });
   }, [setNodes, setEdges]);
 
-  const onConnect = useCallback((params) => setEdges((eds) => addEdge({ ...params, animated: true, style: { stroke: '#10b981', strokeWidth: 3 } }, eds)), [setEdges]);
+  const onConnect = useCallback(
+    (params) => setEdges((eds) => addEdge({ ...params, animated: true, style: { stroke: '#10b981', strokeWidth: 3 } }, eds)),
+    [setEdges]
+  );
 
   const onDrop = useCallback((event) => {
-      event.preventDefault();
-      const reactFlowBounds = reactFlowWrapper.current.getBoundingClientRect();
-      const rawData = event.dataTransfer.getData('application/reactflow');
-      if (!rawData) return;
-      
-      const { nodeType, label, icon } = JSON.parse(rawData);
-      const position = reactFlowInstance.screenToFlowPosition({
-        x: event.clientX - reactFlowBounds.left,
-        y: event.clientY - reactFlowBounds.top,
-      });
-      
-      const newNode = {
-        id: `comp_${Date.now()}`,
-        type: nodeType, // Será 'maker' agora
-        position,
-        data: { label, icon, isHigh: false },
-        style: {} // 🔥 CORREÇÃO 4: Garante que as novas peças também não venham com a caixa branca 🔥
-      };
-      setNodes((nds) => nds.concat(newNode));
+    event.preventDefault();
+    const reactFlowBounds = reactFlowWrapper.current.getBoundingClientRect();
+    const rawData = event.dataTransfer.getData('application/reactflow');
+    if (!rawData) return;
+
+    const { nodeType, label, icon } = JSON.parse(rawData);
+    const position = reactFlowInstance.screenToFlowPosition({
+      x: event.clientX - reactFlowBounds.left,
+      y: event.clientY - reactFlowBounds.top,
+    });
+
+    const newNode = {
+      id: `comp_${Date.now()}`,
+      type: nodeType,
+      position,
+      data: { label, icon, isHigh: false, pwmValue: 0 },
+      style: {}
+    };
+    setNodes((nds) => nds.concat(newNode));
   }, [reactFlowInstance, setNodes]);
 
   const handleSave = async () => {
@@ -350,10 +413,10 @@ while True:
 
   const handleClear = () => {
     if (window.confirm("Limpar a bancada? Isso removerá as peças não salvas da tela.")) {
-        setNodes([]);
-        setEdges([]);
-        setCode(defaultCode);
-        setLogs(["[SISTEMA]: Bancada limpa. Pronto para um novo circuito."]);
+      setNodes([]);
+      setEdges([]);
+      setCode(defaultCode);
+      setLogs(["[SISTEMA]: Bancada limpa. Pronto para um novo circuito."]);
     }
   };
 
@@ -363,13 +426,13 @@ while True:
       return;
     }
 
-    pin14StateRef.current = 0; 
+    pin14StateRef.current = 0;
 
     setIsSimulating(true);
     setLogs(prev => [...prev, "-----------------------------------", "[SISTEMA]: Iniciando rotina de simulação..."]);
     try {
       const response = await axios.post('http://127.0.0.1:5000/simulate', {
-        project_id: 1, 
+        project_id: 1,
         command: `Simulação de ${nodes.length} peças`
       });
       setLogs(prev => [...prev, `[CÉREBRO PYTHON]: ✅ Física Aprovada. Nível Lógico: ${response.data.logic_level}`]);
@@ -387,13 +450,13 @@ while True:
 
   const handleStop = () => {
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-        socketRef.current.send(JSON.stringify({ project_id: 1, type: "simulation_stop", payload: "" }));
+      socketRef.current.send(JSON.stringify({ project_id: 1, type: "simulation_stop", payload: "" }));
     }
   };
 
   const onNodeClick = useCallback((event, node) => {
     if (!isSimulating) return;
-    
+
     const now = Date.now();
     if (now - lastClickRef.current < 100) return;
     lastClickRef.current = now;
@@ -401,24 +464,25 @@ while True:
     pin14StateRef.current = pin14StateRef.current === 0 ? 1 : 0;
 
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-        socketRef.current.send(JSON.stringify({ 
-            project_id: 1, 
-            type: "gpio_input", 
-            payload: `PIN_14_${pin14StateRef.current}`
-        }));
+      socketRef.current.send(JSON.stringify({
+        project_id: 1,
+        type: "gpio_input",
+        // 🔥 ALTERAÇÃO 5: Protocolo Universal — formato PIN_{pino}_D_{valor}
+        payload: `PIN_14_D_${pin14StateRef.current}`
+      }));
     }
   }, [isSimulating]);
 
-  const onPaneClick = useCallback(() => {}, []);
+  const onPaneClick = useCallback(() => { }, []);
 
   return (
     <div className="flex flex-col h-screen bg-slate-950 font-sans select-none text-slate-200">
       <header className="h-16 border-b border-slate-800 bg-slate-900 flex justify-between items-center px-6 z-20 shrink-0 uppercase">
         <h1 className="text-xl font-black text-white flex items-center gap-2 tracking-tighter">
-          MAKER<span className="text-emerald-500">LAB</span> 
+          MAKER<span className="text-emerald-500">LAB</span>
           <span className="px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded font-bold tracking-widest uppercase">Studio Premium</span>
         </h1>
-        
+
         <div className="flex gap-4">
           <button onClick={handleClear} disabled={isSimulating} className="bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 border border-slate-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 uppercase">
             <Trash2 size={16} /> Limpar
@@ -428,11 +492,11 @@ while True:
           </button>
           {!isSimulating ? (
             <button onClick={handleSimulate} className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-lg font-bold text-sm transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] flex items-center gap-2 active:scale-95 uppercase">
-                <Play size={16} className="fill-current" /> Simular
+              <Play size={16} className="fill-current" /> Simular
             </button>
           ) : (
             <button onClick={handleStop} className="bg-red-600 hover:bg-red-500 text-white px-5 py-2 rounded-lg font-bold text-sm transition-all shadow-[0_0_15px_rgba(239,68,68,0.3)] flex items-center gap-2 active:scale-95 uppercase animate-pulse">
-                <Square size={16} className="fill-current" /> Parar
+              <Square size={16} className="fill-current" /> Parar
             </button>
           )}
         </div>
@@ -440,21 +504,20 @@ while True:
 
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
-        
-        {/* 🔥 CORREÇÃO 2: Adicionado w-full h-full para não perder largura e resolver aviso do log 🔥 */}
+
         <div className="flex-1 w-full h-full relative" ref={reactFlowWrapper}>
-          <ReactFlow 
-            nodes={nodes} 
-            edges={edges} 
-            onNodesChange={onNodesChange} 
-            onEdgesChange={onEdgesChange} 
-            onConnect={onConnect} 
-            onInit={setReactFlowInstance} 
-            onDrop={onDrop} 
-            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }} 
-            nodeTypes={nodeTypes} 
-            onNodeClick={onNodeClick} 
-            onPaneClick={onPaneClick} 
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onInit={setReactFlowInstance}
+            onDrop={onDrop}
+            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
+            nodeTypes={nodeTypes}
+            onNodeClick={onNodeClick}
+            onPaneClick={onPaneClick}
             fitView
           >
             <Background color="#475569" gap={20} size={2} variant="dots" className="bg-[#0f172a]" />
@@ -465,29 +528,29 @@ while True:
 
         <div className="w-112.5 border-l border-slate-800 flex flex-col shrink-0 z-10 shadow-2xl bg-slate-900">
           <div className="flex flex-col h-[60%] border-b border-slate-800">
-             <div className="h-10 bg-slate-900 flex items-center px-4 gap-2 text-slate-300 text-xs font-bold tracking-widest uppercase shrink-0">
-               <Code2 size={16} className="text-emerald-500" /> Sandbox Python
-             </div>
-             <div className="flex-1 pt-2 bg-[#1e1e1e]">
-               <Editor height="100%" defaultLanguage="python" theme="vs-dark" value={code} onChange={setCode} options={{ minimap: { enabled: false }, fontSize: 14, fontFamily: "Fira Code, monospace" }} />
-             </div>
+            <div className="h-10 bg-slate-900 flex items-center px-4 gap-2 text-slate-300 text-xs font-bold tracking-widest uppercase shrink-0">
+              <Code2 size={16} className="text-emerald-500" /> Sandbox Python
+            </div>
+            <div className="flex-1 pt-2 bg-[#1e1e1e]">
+              <Editor height="100%" defaultLanguage="python" theme="vs-dark" value={code} onChange={setCode} options={{ minimap: { enabled: false }, fontSize: 14, fontFamily: "Fira Code, monospace" }} />
+            </div>
           </div>
           <div className="flex flex-col h-[40%] bg-[#0d1117]">
-             <div className="h-8 bg-slate-900 flex items-center justify-between px-4 text-slate-400 text-[10px] font-bold tracking-widest uppercase shrink-0 border-b border-slate-800">
-                <div className="flex items-center gap-2"><Terminal size={12} className="text-slate-400" /> Console Output</div>
-                {isSimulating && <span className="text-emerald-500 animate-pulse">Running...</span>}
-             </div>
-             <div className="flex-1 p-3 overflow-y-auto font-mono text-xs text-slate-300 space-y-1">
-                {logs.map((logStr, index) => (
-                  <div key={index} className="wrap-break-word">
-                    <span className="text-slate-500 mr-2">{new Date().toLocaleTimeString('pt-BR', {hour12: false})}</span>
-                    <span className={`whitespace-pre-wrap ${logStr.includes('ERRO') || logStr.includes('🔴') ? 'text-red-400' : logStr.includes('🟢') || logStr.includes('✅') ? 'text-emerald-400' : logStr.includes('HW') ? 'text-blue-300' : 'text-slate-300'}`}>
-                        {logStr}
-                    </span>
-                  </div>
-                ))}
-                <div ref={logEndRef} />
-             </div>
+            <div className="h-8 bg-slate-900 flex items-center justify-between px-4 text-slate-400 text-[10px] font-bold tracking-widest uppercase shrink-0 border-b border-slate-800">
+              <div className="flex items-center gap-2"><Terminal size={12} className="text-slate-400" /> Console Output</div>
+              {isSimulating && <span className="text-emerald-500 animate-pulse">Running...</span>}
+            </div>
+            <div className="flex-1 p-3 overflow-y-auto font-mono text-xs text-slate-300 space-y-1">
+              {logs.map((logStr, index) => (
+                <div key={index} className="wrap-break-word">
+                  <span className="text-slate-500 mr-2">{new Date().toLocaleTimeString('pt-BR', { hour12: false })}</span>
+                  <span className={`whitespace-pre-wrap ${logStr.includes('ERRO') || logStr.includes('🔴') ? 'text-red-400' : logStr.includes('🟢') || logStr.includes('✅') ? 'text-emerald-400' : logStr.includes('HW') ? 'text-blue-300' : 'text-slate-300'}`}>
+                    {logStr}
+                  </span>
+                </div>
+              ))}
+              <div ref={logEndRef} />
+            </div>
           </div>
         </div>
       </div>
