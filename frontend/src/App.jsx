@@ -14,19 +14,20 @@ import ReactFlow, {
 import 'reactflow/dist/style.css';
 import { Cpu, Zap, Activity, Server, Play, Code2, Save, Terminal, Square, Trash2 } from 'lucide-react';
 import Editor from '@monaco-editor/react';
+import { useMakerStore } from './store/useMakerStore';
 
 // --- RENDERIZADOR DE HARDWARE PREMIUM ---
 // 🔥 ALTERAÇÃO 1: pwmValue adicionado como prop (padrão 0)
 // Usado pelo LED para animar brilho proporcional ao duty cycle (0–255)
-const HardwareRenderer = ({ label, isHigh, pwmValue = 0 }) => {
+const HardwareRenderer = ({ label, isHigh, pwmValue = 0, onSliderChange }) => {
   const name = label ? label.toUpperCase() : '';
 
   // 1. HC-SR04 (Ultrassônico)
   if (name.includes('HC-SR04') || name.includes('ULTRASSÔNICO')) {
     return (
-      <div className="w-24 h-12 bg-blue-600 rounded-sm border-2 border-blue-800 flex flex-col justify-center items-center relative shadow-lg">
+      <div className="w-24 h-20 bg-blue-600 rounded-sm border-2 border-blue-800 flex flex-col justify-start items-center relative shadow-lg pt-1">
         <div className="text-[6px] text-white font-mono absolute top-0.5">HC-SR04</div>
-        <div className="flex w-full justify-around mt-2">
+        <div className="flex w-full justify-around mt-3">
           <div className="w-8 h-8 rounded-full bg-gray-200 border-[3px] border-gray-400 flex items-center justify-center shadow-inner">
             <div className="w-3 h-3 rounded-full bg-gray-800 opacity-80 grid place-items-center"><div className="w-1 h-1 bg-gray-900 rounded-full"></div></div>
           </div>
@@ -34,7 +35,22 @@ const HardwareRenderer = ({ label, isHigh, pwmValue = 0 }) => {
             <div className="w-3 h-3 rounded-full bg-gray-800 opacity-80 grid place-items-center"><div className="w-1 h-1 bg-gray-900 rounded-full"></div></div>
           </div>
         </div>
-        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+        
+        {/* Slider for HC-SR04 Simulator */}
+        <div className="mt-2 w-[80%] flex flex-col items-center z-50 transform pointer-events-auto">
+          <input 
+             type="range" 
+             min="2.0" 
+             max="400.0" 
+             step="0.1" 
+             defaultValue={20.0}
+             onChange={(e) => onSliderChange && onSliderChange(e.target.value)}
+             className="w-full h-1 bg-blue-900 rounded-lg appearance-none cursor-pointer"
+             title="Distância (cm)"
+          />
+        </div>
+
+        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 pointer-events-none">
           <div className="w-1 h-3 bg-zinc-400 rounded-b-sm"></div>
           <div className="w-1 h-3 bg-zinc-400 rounded-b-sm"></div>
           <div className="w-1 h-3 bg-zinc-400 rounded-b-sm"></div>
@@ -133,12 +149,18 @@ const NodeIcon = ({ iconName }) => {
 const MakerNode = ({ data }) => {
   const isHigh = data.isHigh || false;
   const pwmValue = data.pwmValue || 0;
+  const sendAnalogSignal = useMakerStore(s => s.sendAnalogSignal);
 
   return (
     <div className="relative group cursor-pointer flex justify-center items-center">
       <Handle type="target" position={Position.Top} className="w-3 h-3 bg-slate-400 border-2 border-slate-700 hover:scale-150 transition-transform z-20 pointer-events-auto" />
 
-      <HardwareRenderer label={data.label} isHigh={isHigh} pwmValue={pwmValue} />
+      <HardwareRenderer 
+        label={data.label} 
+        isHigh={isHigh} 
+        pwmValue={pwmValue} 
+        onSliderChange={(val) => sendAnalogSignal(data.pin || 11, val)}
+      />
 
       <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none border border-slate-700 z-30">
         {data.label}
@@ -259,6 +281,7 @@ while True:
   const pin14StateRef = useRef(0);
 
   const nodeTypes = useMemo(() => initialNodeTypes, []);
+  const setSocket = useMakerStore(s => s.setSocket);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -266,6 +289,8 @@ while True:
 
   useEffect(() => {
     socketRef.current = new WebSocket('ws://localhost:8080/ws/lab');
+    setSocket(socketRef.current);
+    
     socketRef.current.onopen = () => setLogs(prev => [...prev, "[SISTEMA]: Conectado ao Orquestrador Go."]);
 
     socketRef.current.onmessage = (event) => {
