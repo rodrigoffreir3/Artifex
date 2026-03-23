@@ -3,8 +3,13 @@ import { validateSensorValue } from '../utils/validation';
 
 export const useMakerStore = create((set, get) => ({
   socket: null,
+  motors: { left: 0, right: 0 },
 
   setSocket: (wsInstance) => set({ socket: wsInstance }),
+
+  updateMotorState: (side, pwmValue) => set((state) => ({
+    motors: { ...state.motors, [side]: pwmValue }
+  })),
 
   sendAnalogSignal: (pin, rawValue, type = 'gpio_input') => {
     const { socket } = get();

@@ -15,6 +15,7 @@ import 'reactflow/dist/style.css';
 import { Cpu, Zap, Activity, Server, Play, Code2, Save, Terminal, Square, Trash2 } from 'lucide-react';
 import Editor from '@monaco-editor/react';
 import { useMakerStore } from './store/useMakerStore';
+import PhysicsArena from './components/PhysicsArena';
 
 // --- RENDERIZADOR DE HARDWARE PREMIUM ---
 // 🔥 ALTERAÇÃO 1: pwmValue adicionado como prop (padrão 0)
@@ -250,32 +251,17 @@ const MakerStudio = () => {
 import RPi.GPIO as GPIO
 import time
 
-PINO_LED = 13
-PINO_BOTAO = 14
+PINO_MOTOR_ESQ = 9
+PINO_MOTOR_DIR = 10
 
-print("Aguardando Interação (Clique na peça na tela)...")
-ultimo_estado = -1
-
+print("Robô Online (PWM 0-255)...")
 while True:
-    estado_botao = digitalRead(PINO_BOTAO)
-    
-    if estado_botao != ultimo_estado:
-        if estado_botao == GPIO.HIGH:
-            print("🟢 COMPONENTE ATIVADO!")
-            digitalWrite(PINO_LED, GPIO.HIGH) # Acende LED
-            digitalWrite(15, GPIO.HIGH)       # Roda Servo Motor (se houver)
-        else:
-            print("🔴 COMPONENTE DESATIVADO!")
-            digitalWrite(PINO_LED, GPIO.LOW)  # Apaga LED
-            digitalWrite(15, GPIO.LOW)        # Volta Servo Motor
-            
-        ultimo_estado = estado_botao
-        
     time.sleep(0.1)`;
 
   const [code, setCode] = useState(defaultCode);
   const [logs, setLogs] = useState(["[SISTEMA]: Inicializando Ambiente Maker Lab..."]);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [showArena, setShowArena] = useState(false);
 
   const lastClickRef = useRef(0);
   const pin14StateRef = useRef(0);
@@ -325,6 +311,10 @@ while True:
               const pin = parseInt(match[1]);
               const isHigh = match[2] === "1";
 
+              // Integrando Motores Diff-Drive com Zustand quando usados via porta digital (0 ou 255 máx)
+              if (pin === 9) useMakerStore.getState().updateMotorState('left', isHigh ? 255 : 0);
+              if (pin === 10) useMakerStore.getState().updateMotorState('right', isHigh ? 255 : 0);
+
               setNodes((nds) => nds.map((node) => {
                 const label = node.data.label ? node.data.label.toUpperCase() : '';
                 if (label.includes("LED") || (pin === 15 && label.includes("SERVO"))) {
@@ -348,6 +338,10 @@ while True:
               pin = parseInt(pwmMatch[1]);
               pwmValue = parseInt(pwmMatch[2]);
             }
+
+            // Integrando Motores Diff-Drive com Zustand (Pinos 9 e 10)
+            if (pin === 9) useMakerStore.getState().updateMotorState('left', pwmValue);
+            if (pin === 10) useMakerStore.getState().updateMotorState('right', pwmValue);
 
             if (pin !== undefined) {
               setNodes((nds) => nds.map((node) => {
@@ -515,6 +509,9 @@ while True:
           <button onClick={handleSave} disabled={isSimulating} className="bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 border border-slate-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 uppercase">
             <Save size={16} /> Salvar
           </button>
+          <button onClick={() => setShowArena(s => !s)} disabled={isSimulating} className={`disabled:opacity-50 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 uppercase ${showArena ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-[0_0_15px_rgba(168,85,247,0.3)]' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'}`}>
+            <Activity size={16} /> Arena 2D
+          </button>
           {!isSimulating ? (
             <button onClick={handleSimulate} className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-lg font-bold text-sm transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] flex items-center gap-2 active:scale-95 uppercase">
               <Play size={16} className="fill-current" /> Simular
@@ -530,25 +527,33 @@ while True:
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
 
-        <div className="flex-1 w-full h-full relative" ref={reactFlowWrapper}>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onInit={setReactFlowInstance}
-            onDrop={onDrop}
-            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-            nodeTypes={nodeTypes}
-            onNodeClick={onNodeClick}
-            onPaneClick={onPaneClick}
-            fitView
-          >
-            <Background color="#475569" gap={20} size={2} variant="dots" className="bg-[#0f172a]" />
-            <Controls className="bg-slate-800 border-slate-700 fill-emerald-500" />
-            <MiniMap nodeColor="#10b981" maskColor="rgba(15, 23, 42, 0.8)" className="bg-slate-800 border border-slate-700 rounded-lg" />
-          </ReactFlow>
+        <div className="flex-1 w-full h-full flex relative">
+          <div className={`h-full relative transition-all duration-300 ease-in-out ${showArena ? 'w-1/2' : 'w-full'}`} ref={reactFlowWrapper}>
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onInit={setReactFlowInstance}
+              onDrop={onDrop}
+              onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
+              nodeTypes={nodeTypes}
+              onNodeClick={onNodeClick}
+              onPaneClick={onPaneClick}
+              fitView
+            >
+              <Background color="#475569" gap={20} size={2} variant="dots" className="bg-[#0f172a]" />
+              <Controls className="bg-slate-800 border-slate-700 fill-emerald-500" />
+              <MiniMap nodeColor="#10b981" maskColor="rgba(15, 23, 42, 0.8)" className="bg-slate-800 border border-slate-700 rounded-lg" />
+            </ReactFlow>
+          </div>
+          
+          {showArena && (
+            <div className="w-1/2 h-full z-10 border-l border-slate-800 bg-slate-950">
+              <PhysicsArena />
+            </div>
+          )}
         </div>
 
         <div className="w-112.5 border-l border-slate-800 flex flex-col shrink-0 z-10 shadow-2xl bg-slate-900">
