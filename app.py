@@ -8,6 +8,10 @@ from werkzeug.security import check_password_hash
 from models import db, Component
 from sqlalchemy import desc, func
 from brain.physics_engine import predict_persona
+from dotenv import load_dotenv
+
+# Carrega chaves e segredos do arquivo .env (prevenção contra leaks)
+load_dotenv()
 
 # --- CONFIGURAÇÃO DE LOGS ---
 logging.basicConfig(
@@ -17,8 +21,9 @@ logging.basicConfig(
 logger = logging.getLogger("HardwareSniper.App")
 
 # --- CREDENCIAIS DE SEGURANÇA MÁXIMA ---
-ADMIN_PASSWORD_HASH = "ADMIN_PASSWORD_HASH_ROTATED"
-ADMIN_TOTP_SECRET = "ADMIN_TOTP_SECRET_ROTATED"
+# Carregados de forma limpa e segura do ambiente
+ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
+ADMIN_TOTP_SECRET = os.getenv("ADMIN_TOTP_SECRET")
 
 # --- MEMÓRIA ANTI-BRUTE FORCE ---
 FAILED_LOGINS = {}
@@ -26,12 +31,16 @@ FAILED_LOGINS = {}
 def create_app():
     app = Flask(__name__)
     
-    basedir = os.path.abspath(os.path.dirname(__file__))
-    db_path = os.path.join(basedir, 'instance', 'hardware.db')
-    app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{db_path}'
+    db_uri = os.getenv("DATABASE_URL")
+    if not db_uri:
+        basedir = os.path.abspath(os.path.dirname(__file__))
+        db_path = os.path.join(basedir, 'instance', 'hardware.db')
+        db_uri = f'sqlite:///{db_path}'
+        
+    app.config['SQLALCHEMY_DATABASE_URI'] = db_uri
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     
-    app.secret_key = os.environ.get('SECRET_KEY', os.urandom(32))
+    app.secret_key = os.getenv('SECRET_KEY', os.urandom(32))
     app.config['SESSION_COOKIE_HTTPONLY'] = True
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
     app.config['PERMANENT_SESSION_LIFETIME'] = 3600

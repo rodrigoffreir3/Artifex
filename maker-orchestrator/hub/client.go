@@ -345,6 +345,39 @@ func (c *Client) readPump() {
 				continue
 			}
 
+			// --- FASE 3: AST-BASED SECURITY GUARD ---
+			// Escreve o código cru do usuário em um arquivo temporário para validação de sintaxe e segurança AST
+			astUserFile, err := os.CreateTemp("", "user_code_*.py")
+			if err != nil {
+				sendMsg("stderr", "Erro interno: falha ao preparar validação de segurança AST.")
+				continue
+			}
+			if _, err := astUserFile.Write([]byte(msgData.Payload)); err != nil {
+				sendMsg("stderr", "Erro interno: falha ao salvar validação de segurança AST.")
+				os.Remove(astUserFile.Name())
+				continue
+			}
+			astUserFile.Close()
+
+			// Executa o ast_guard.py (carregando do ambiente para compatibilidade Docker)
+			guardPath := os.Getenv("AST_GUARD_PATH")
+			if guardPath == "" {
+				guardPath = "/home/usuario/projetos/Maker-Lab-PaaS/brain/ast_guard.py"
+			}
+			astCmd := exec.Command("python3", guardPath, astUserFile.Name())
+
+			astOutputBytes, astErr := astCmd.CombinedOutput()
+			os.Remove(astUserFile.Name())
+
+			if astErr != nil {
+				astMsg := strings.TrimSpace(string(astOutputBytes))
+				fmt.Printf("🚨 [SEGURANÇA - AST]: Código bloqueado: %s\n", astMsg)
+				sendMsg("stderr", astMsg)
+				sendMsg("finished", "BLOQUEADO_PELO_SANDBOX")
+				continue
+			}
+
+
 			// Injeta o mock antes do código do usuário
 			fullCode := matrixMock + "\n" + msgData.Payload
 

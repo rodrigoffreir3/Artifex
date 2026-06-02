@@ -1,7 +1,25 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
 import { useMakerStore } from '../store/useMakerStore';
 import { mapPwmToForce } from '../utils/physicsUtils';
+
+// Algoritmo matemático para intersecção de dois segmentos de reta (Raycasting preciso)
+function lineIntersection(p1, p2, p3, p4) {
+  const denominator = (p4.y - p3.y) * (p2.x - p1.x) - (p4.x - p3.x) * (p2.y - p1.y);
+  if (denominator === 0) return null; // Paralelos
+
+  const ua = ((p4.x - p3.x) * (p1.y - p3.y) - (p4.y - p3.y) * (p1.x - p3.x)) / denominator;
+  const ub = ((p2.x - p1.x) * (p1.y - p3.y) - (p2.y - p1.y) * (p1.x - p3.x)) / denominator;
+
+  // Verifica se a intersecção está dentro de ambos os segmentos
+  if (ua >= 0 && ua <= 1 && ub >= 0 && ub <= 1) {
+    return {
+      x: p1.x + ua * (p2.x - p1.x),
+      y: p1.y + ua * (p2.y - p1.y)
+    };
+  }
+  return null;
+}
 
 const PhysicsArena = () => {
   const sceneRef = useRef(null);
@@ -10,11 +28,17 @@ const PhysicsArena = () => {
   const runnerRef = useRef(null);
   const robotRef = useRef(null);
   
-  // Store instantaneous forces without causing React re-renders
+  const [sensorDistance, setSensorDistance] = useState(300.0);
+  
+  // Armazena forças instantâneas sem causar re-renderizações cíclicas
   const currentForcesRef = useRef({ left: 0, right: 0 });
 
+  // Refs de rede para controlar a telemetria WebSocket (Prevenção de sobrecarga no Go/Python)
+  const lastSentTimeRef = useRef(0);
+  const lastSentValueRef = useRef(0);
+
   useEffect(() => {
-    // 1. Subscribe to Zustand store changes outside of React's render cycle
+    // 1. Inscrição nas alterações de velocidade dos motores no Zustand
     const unsubscribe = useMakerStore.subscribe((state) => {
       currentForcesRef.current = {
         left: mapPwmToForce(state.motors.left),
@@ -22,11 +46,11 @@ const PhysicsArena = () => {
       };
     });
 
-    // 2. Initialize Matter.js Engine
-    const { Engine, Render, Runner, World, Bodies, Body, Composite, Events } = Matter;
+    // 2. Inicialização da Engine de Física
+    const { Engine, Render, Runner, World, Bodies, Body, Events } = Matter;
     
     const engine = Engine.create();
-    engine.world.gravity.y = 0; // Top-down view, so zero Y gravity
+    engine.world.gravity.y = 0; // Visão de cima (top-down), gravidade zero
     engineRef.current = engine;
 
     const render = Render.create({
@@ -36,12 +60,12 @@ const PhysicsArena = () => {
         width: 400,
         height: 600,
         wireframes: false,
-        background: '#0f172a', // Tailwind slate-900 to match theme
+        background: '#0f172a', // Tailwind slate-900
       }
     });
     renderRef.current = render;
 
-    // 3. Create boundaries
+    // 3. Criação de Limites da Arena (Paredes)
     const walls = [
       Bodies.rectangle(200, 0, 400, 20, { isStatic: true, render: { fillStyle: '#334155' } }),
       Bodies.rectangle(200, 600, 400, 20, { isStatic: true, render: { fillStyle: '#334155' } }),
@@ -49,69 +73,152 @@ const PhysicsArena = () => {
       Bodies.rectangle(400, 300, 20, 600, { isStatic: true, render: { fillStyle: '#334155' } })
     ];
 
-    // 4. Create Diff-Drive Robot body
-    // Represented as a chassis with two side wheels
-    const chassis = Bodies.rectangle(200, 500, 40, 60, { render: { fillStyle: '#10b981' } }); // Emerald chassis
-    const leftWheel = Bodies.rectangle(170, 500, 10, 30, { render: { fillStyle: '#ef4444' } }); // Red wheel
-    const rightWheel = Bodies.rectangle(230, 500, 10, 30, { render: { fillStyle: '#ef4444' } }); // Red wheel
+    // 4. Criação de Obstáculos Físicos na Arena (Fase Tática II)
+    const obstacles = [
+      Bodies.circle(100, 250, 35, { isStatic: true, render: { fillStyle: '#475569' } }),
+      Bodies.rectangle(300, 180, 70, 70, { isStatic: true, render: { fillStyle: '#475569' } }),
+      Bodies.circle(230, 400, 30, { isStatic: true, render: { fillStyle: '#475569' } })
+    ];
+
+    // 5. Criação do Corpo Físico do Robô (Tração Diferencial)
+    const chassis = Bodies.rectangle(200, 500, 45, 65, { render: { fillStyle: '#10b981' } }); // Chassi Esmeralda
+    const leftWheel = Bodies.rectangle(168, 500, 10, 30, { render: { fillStyle: '#ef4444' } }); // Roda Vermelha
+    const rightWheel = Bodies.rectangle(232, 500, 10, 30, { render: { fillStyle: '#ef4444' } }); // Roda Vermelha
 
     const robot = Body.create({
       parts: [chassis, leftWheel, rightWheel],
-      frictionAir: 0.1, // Simulate floor friction dampening
+      frictionAir: 0.12, // Atrito do piso simulado
       mass: 5
     });
-    
     robotRef.current = robot;
 
-    World.add(engine.world, [...walls, robot]);
+    World.add(engine.world, [...walls, ...obstacles, robot]);
 
-    // 5. Setup event listener for pre-update to inject forces continuously
+    // Variáveis locais para rastrear a posição do sensor de raycasting
+    let rayStart = { x: 200, y: 500 };
+    let rayEnd = { x: 200, y: 200 };
+    let headingVec = { x: 0, y: -1 };
+    let distanceValue = 300.0;
+
+    // 6. Loop de Pré-Atualização Física (beforeUpdate)
     Events.on(engine, 'beforeUpdate', () => {
       const { left, right } = currentForcesRef.current;
       
-      // If there's no force, physical frictionAir will naturally slow it down
-      if (left === 0 && right === 0) return;
-
-      // Applying differential drive logic as forces from wheels
-      // We apply force at the offset of the wheels to generate torque and linear motion
-      
-      const forwardVector = {
+      // Vetor de direção de movimento baseado na rotação atual do robô
+      headingVec = {
         x: Math.sin(robot.angle),
-        y: -Math.cos(robot.angle) // Negative because Y points down in canvas
+        y: -Math.cos(robot.angle) // Negativo porque o Y do Canvas cresce para baixo
       };
 
-      // Left wheel force applied at the offset of the left wheel
-      if (left > 0) {
-        const leftOffset = {
-          x: -15 * Math.cos(robot.angle), // Transform local offset to world position
-          y: -15 * Math.sin(robot.angle)
-        };
-        Body.applyForce(robot, 
-          { x: robot.position.x + leftOffset.x, y: robot.position.y + leftOffset.y }, 
-          { x: forwardVector.x * left, y: forwardVector.y * left }
-        );
+      // Injeta forças de movimento diferencial (Fase 3)
+      if (left !== 0 || right !== 0) {
+        if (left > 0) {
+          const leftOffset = {
+            x: -18 * Math.cos(robot.angle),
+            y: -18 * Math.sin(robot.angle)
+          };
+          Body.applyForce(robot, 
+            { x: robot.position.x + leftOffset.x, y: robot.position.y + leftOffset.y }, 
+            { x: headingVec.x * left, y: headingVec.y * left }
+          );
+        }
+
+        if (right > 0) {
+          const rightOffset = {
+            x: 18 * Math.cos(robot.angle),
+            y: 18 * Math.sin(robot.angle)
+          };
+          Body.applyForce(robot, 
+            { x: robot.position.x + rightOffset.x, y: robot.position.y + rightOffset.y }, 
+            { x: headingVec.x * right, y: headingVec.y * right }
+          );
+        }
       }
 
-      // Right wheel force
-      if (right > 0) {
-        const rightOffset = {
-          x: 15 * Math.cos(robot.angle),
-          y: 15 * Math.sin(robot.angle)
-        };
-        Body.applyForce(robot, 
-          { x: robot.position.x + rightOffset.x, y: robot.position.y + rightOffset.y }, 
-          { x: forwardVector.x * right, y: forwardVector.y * right }
-        );
+      // --- CÁLCULO DO RAYCASTING ULTRASSÔNICO (Fase Tática II) ---
+      // Origem do raio (frente do chassi)
+      rayStart = {
+        x: robot.position.x + headingVec.x * 32,
+        y: robot.position.y + headingVec.y * 32
+      };
+
+      // Fim do raio (alcance do sensor: 300 pixels = 300 cm)
+      const maxRange = 300;
+      rayEnd = {
+        x: rayStart.x + headingVec.x * maxRange,
+        y: rayStart.y + headingVec.y * maxRange
+      };
+
+      // Filtra apenas corpos que não pertençam ao próprio robô
+      const allObstacles = [...walls, ...obstacles];
+      let minDistance = maxRange;
+
+      // Executa o raycast analítico verificando as intersecções de arestas
+      for (const obs of allObstacles) {
+        const vertices = obs.vertices;
+        for (let i = 0; i < vertices.length; i++) {
+          const v1 = vertices[i];
+          const v2 = vertices[(i + 1) % vertices.length];
+          const intersection = lineIntersection(rayStart, rayEnd, v1, v2);
+          if (intersection) {
+            const dist = Math.hypot(intersection.x - rayStart.x, intersection.y - rayStart.y);
+            if (dist < minDistance) {
+              minDistance = dist;
+            }
+          }
+        }
+      }
+
+      distanceValue = minDistance;
+
+      // --- TRANSMISSÃO DE SINAIS DO LOOP FECHADO (React -> Go -> Python) ---
+      const now = Date.now();
+      if (now - lastSentTimeRef.current > 100) { // Limitado a 10Hz para leveza total
+        const diff = Math.abs(distanceValue - lastSentValueRef.current);
+        if (diff > 0.4) {
+          useMakerStore.getState().sendAnalogSignal(11, parseFloat(distanceValue.toFixed(1)));
+          lastSentTimeRef.current = now;
+          lastSentValueRef.current = distanceValue;
+          setSensorDistance(distanceValue);
+        }
       }
     });
 
-    // 6. Start the physics loop and the renderer
+    // 7. Customização do Canvas do Matter.js para desenhar o feixe do sensor
+    Events.on(render, 'afterRender', () => {
+      const context = render.context;
+      if (!context) return;
+
+      // Desenha o feixe tracejado translúcido do Raycast
+      context.beginPath();
+      context.moveTo(rayStart.x, rayStart.y);
+      context.lineTo(rayEnd.x, rayEnd.y);
+      context.strokeStyle = 'rgba(239, 68, 68, 0.45)'; // Vermelho suave
+      context.lineWidth = 1.5;
+      context.setLineDash([4, 4]); // Efeito tracejado
+      context.stroke();
+      context.setLineDash([]); // Reseta estilo
+
+      // Desenha o ponto sólido vermelho onde há colisão
+      if (distanceValue < 300) {
+        const hitX = rayStart.x + headingVec.x * distanceValue;
+        const hitY = rayStart.y + headingVec.y * distanceValue;
+        context.beginPath();
+        context.arc(hitX, hitY, 5, 0, 2 * Math.PI);
+        context.fillStyle = '#ef4444'; // Círculo Vermelho de colisão
+        context.fill();
+        context.strokeStyle = '#ffffff';
+        context.lineWidth = 1;
+        context.stroke();
+      }
+    });
+
+    // Executa e inicia a simulação física
     Render.run(render);
     const runner = Runner.create();
     Runner.run(runner, engine);
     runnerRef.current = runner;
 
-    // Cleanup
     return () => {
       unsubscribe();
       Render.stop(render);
@@ -126,13 +233,16 @@ const PhysicsArena = () => {
   }, []);
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 border-r border-slate-800">
+    <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 border-r border-slate-800 relative">
       <div className="flex items-center justify-between w-[400px] mb-2 px-2">
         <h3 className="text-emerald-500 font-bold uppercase text-xs tracking-widest">Arena de Física 2D</h3>
         <span className="text-[10px] text-slate-500 uppercase font-mono tracking-tighter">Matter.js Engine</span>
       </div>
-      <div ref={sceneRef} className="rounded-lg overflow-hidden border-2 border-slate-700 shadow-[0_0_20px_rgba(16,185,129,0.15)] bg-slate-900" style={{ width: 400, height: 600 }}>
-        {/* Canvas injected here by Matter.js */}
+      <div ref={sceneRef} className="rounded-lg overflow-hidden border-2 border-slate-700 shadow-[0_0_20px_rgba(16,185,129,0.15)] bg-slate-900 relative" style={{ width: 400, height: 600 }}>
+        {/* Painel do Sensor de Distância integrado na tela da Arena */}
+        <div className="absolute top-4 left-4 text-[9px] font-mono text-emerald-400 bg-slate-950/85 px-2.5 py-1 rounded border border-emerald-500/20 z-10 shadow-lg select-none">
+          SENSOR ULTRASSÔNICO (Pino 11): <span className="font-bold">{sensorDistance.toFixed(1)} cm</span>
+        </div>
       </div>
     </div>
   );

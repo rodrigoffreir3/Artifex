@@ -20,25 +20,17 @@ import PhysicsArena from './components/PhysicsArena';
 // --- RENDERIZADOR DE HARDWARE PREMIUM ---
 // 🔥 ALTERAÇÃO 1: pwmValue adicionado como prop (padrão 0)
 // Usado pelo LED para animar brilho proporcional ao duty cycle (0–255)
-const HardwareRenderer = ({ label, isHigh, pwmValue = 0, onSliderChange }) => {
+const HardwareRenderer = ({ label, isHigh, pwmValue = 0, imageUrl = null, onSliderChange }) => {
   const name = label ? label.toUpperCase() : '';
 
   // 1. HC-SR04 (Ultrassônico)
-  if (name.includes('HC-SR04') || name.includes('ULTRASSÔNICO')) {
+  if (name.includes('HC-SR04') || name.includes('ULTRASSÔNICO') || name.includes('SENSOR')) {
     return (
-      <div className="w-24 h-20 bg-blue-600 rounded-sm border-2 border-blue-800 flex flex-col justify-start items-center relative shadow-lg pt-1">
-        <div className="text-[6px] text-white font-mono absolute top-0.5">HC-SR04</div>
-        <div className="flex w-full justify-around mt-3">
-          <div className="w-8 h-8 rounded-full bg-gray-200 border-[3px] border-gray-400 flex items-center justify-center shadow-inner">
-            <div className="w-3 h-3 rounded-full bg-gray-800 opacity-80 grid place-items-center"><div className="w-1 h-1 bg-gray-900 rounded-full"></div></div>
-          </div>
-          <div className="w-8 h-8 rounded-full bg-gray-200 border-[3px] border-gray-400 flex items-center justify-center shadow-inner">
-            <div className="w-3 h-3 rounded-full bg-gray-800 opacity-80 grid place-items-center"><div className="w-1 h-1 bg-gray-900 rounded-full"></div></div>
-          </div>
-        </div>
+      <div className="flex flex-col justify-start items-center relative p-1 bg-slate-900/40 rounded border border-slate-800 shadow-md">
+        <img src={imageUrl || "/sensor_ultrassonico_hc_sr04.svg"} className="w-28 h-auto select-none pointer-events-none filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.5)]" alt="HC-SR04" />
         
         {/* Slider for HC-SR04 Simulator */}
-        <div className="mt-2 w-[80%] flex flex-col items-center z-50 transform pointer-events-auto">
+        <div className="mt-2 w-[90%] flex flex-col items-center z-50 transform pointer-events-auto">
           <input 
              type="range" 
              min="2.0" 
@@ -46,87 +38,99 @@ const HardwareRenderer = ({ label, isHigh, pwmValue = 0, onSliderChange }) => {
              step="0.1" 
              defaultValue={20.0}
              onChange={(e) => onSliderChange && onSliderChange(e.target.value)}
-             className="w-full h-1 bg-blue-900 rounded-lg appearance-none cursor-pointer"
+             className="w-full h-1 bg-emerald-950 rounded-lg appearance-none cursor-pointer accent-emerald-500 hover:accent-emerald-400"
              title="Distância (cm)"
           />
-        </div>
-
-        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 pointer-events-none">
-          <div className="w-1 h-3 bg-zinc-400 rounded-b-sm"></div>
-          <div className="w-1 h-3 bg-zinc-400 rounded-b-sm"></div>
-          <div className="w-1 h-3 bg-zinc-400 rounded-b-sm"></div>
-          <div className="w-1 h-3 bg-zinc-400 rounded-b-sm"></div>
+          <span className="text-[7px] text-emerald-400 font-mono font-bold mt-1 tracking-widest uppercase">Distância (cm)</span>
         </div>
       </div>
     );
   }
 
   // 2. Arduino Uno R3
-  if (name.includes('ARDUINO')) {
+  if (name.includes('ARDUINO') || name.includes('UNO')) {
     return (
-      <div className="w-32 h-24 bg-teal-700 rounded-lg border-2 border-teal-900 relative shadow-xl overflow-hidden p-2">
-        <div className="w-6 h-8 bg-gray-300 border border-gray-400 absolute top-2 -left-0.5 rounded-r flex flex-col justify-around py-1"><div className="h-px w-full bg-gray-400"></div><div className="h-px w-full bg-gray-400"></div></div>
-        <div className="w-6 h-6 bg-black absolute bottom-2 -left-0.5 rounded-r"></div>
-        <div className="w-16 h-5 bg-gray-900 absolute right-4 bottom-4 rounded-sm border border-gray-700 flex justify-around px-1 items-center">
-          <div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div><div className="w-px h-full bg-gray-600"></div>
-        </div>
-        <div className="h-2 w-16 bg-gray-900 absolute top-1 right-2 flex justify-around"><div className="w-0.5 h-full bg-gray-500"></div><div className="w-0.5 h-full bg-gray-500"></div><div className="w-0.5 h-full bg-gray-500"></div></div>
-        <div className="text-white font-bold text-xs absolute top-8 left-8 rotate-90 tracking-widest opacity-80">UNO</div>
-        <span className="text-[10px] text-white absolute bottom-1 right-1 opacity-50">MakerLab</span>
+      <div className="relative group">
+        <img src={imageUrl || "/arduino_uno.svg"} className="w-40 h-auto select-none pointer-events-none filter drop-shadow-[0_6px_10px_rgba(0,0,0,0.5)] transition-transform hover:scale-105 duration-200" alt="Arduino Uno R3" />
+        <span className="absolute bottom-1 right-2 text-[8px] font-mono text-emerald-400/80 bg-slate-950/60 px-1 rounded border border-emerald-500/20">UNO R3</span>
       </div>
     );
   }
 
   // 3. Servo Motor SG90
-  if (name.includes('SERVO')) {
+  if (name.includes('SERVO') || name.includes('SG90')) {
     return (
-      <div className="w-16 h-20 relative flex flex-col items-center pt-4">
-        <div className={`w-14 h-3 bg-white rounded-full border border-gray-300 absolute top-2 z-10 transition-transform duration-300 ease-in-out ${isHigh ? 'rotate-90' : 'rotate-0'}`}>
-          <div className="w-2 h-2 bg-gray-400 rounded-full mx-auto mt-0.5"></div>
-        </div>
-        <div className="w-12 h-14 bg-blue-500 rounded-sm border border-blue-700 shadow-md relative">
-          <div className="w-full h-4 bg-blue-600 mt-2 border-y border-blue-700"></div>
-          <div className="text-[8px] text-white font-bold text-center mt-2">SG90</div>
-        </div>
-        <div className="w-4 h-8 border-l-2 border-orange-500 border-r-2 border-brown-700 absolute -bottom-4 right-2 opacity-80">
-          <div className="w-0.5 h-full bg-red-500 mx-auto"></div>
-        </div>
+      <div className="relative flex flex-col items-center">
+        <img 
+          src={imageUrl || "/micro_servo_sg90.svg"} 
+          className={`w-20 h-auto select-none pointer-events-none filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.5)] transition-transform duration-300 ${isHigh ? 'rotate-45' : 'rotate-0'}`} 
+          alt="Servo SG90"
+        />
+        <span className="text-[8px] text-slate-400 font-mono mt-1">Servo SG90</span>
       </div>
     );
   }
 
   // 4. LED
-  // 🔥 ALTERAÇÃO 2: LED agora suporta brilho proporcional via PWM
-  // - Se pwmValue > 0: intensidade = pwmValue / 255 (0.0 → 1.0)
-  // - Se isHigh sem PWM: brilho máximo (fallback digital)
-  // - Shadow e opacity escalam com a intensidade
   if (name.includes('LED')) {
     const intensity = pwmValue > 0 ? pwmValue / 255 : (isHigh ? 1 : 0);
-    const glowRadius = Math.round(25 * intensity);
+    const glowRadius = Math.round(35 * intensity);
     const glowAlpha = (Math.round(intensity * 100) / 100).toFixed(2);
     const isActive = isHigh || pwmValue > 0;
 
     return (
-      <div className="flex flex-col items-center">
-        <div
-          className={`w-8 h-8 rounded-full border-b-2 border-red-900 transition-all duration-75 ${isActive ? 'bg-red-500' : 'bg-red-800'}`}
-          style={{
-            boxShadow: isActive ? `0 0 ${glowRadius}px rgba(239,68,68,${glowAlpha})` : 'none',
-            opacity: 0.3 + intensity * 0.7,
-          }}
-        >
-          <div className="w-3 h-3 bg-white opacity-40 rounded-full ml-1 mt-1"></div>
-        </div>
-        <div className="w-10 h-2 bg-red-900 rounded-b-md border-b-2 border-red-950"></div>
-        <div className="flex gap-2 mt-0">
-          <div className="w-1 h-6 bg-zinc-400 rounded-b"></div>
-          <div className="w-1 h-8 bg-zinc-400 rounded-b"></div>
-        </div>
+      <div className="relative flex flex-col items-center">
+        <img src={imageUrl || "/led_vermelho.svg"} className="w-12 h-auto select-none pointer-events-none filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.5)]" alt="LED" />
+        
+        {/* Glow effect overlayed right on the LED bulb coordinates in Fritzing SVG */}
+        {isActive && (
+          <div 
+            className="absolute top-[4px] w-6 h-6 rounded-full transition-all duration-75 mix-blend-screen pointer-events-none"
+            style={{
+              background: `radial-gradient(circle, rgba(239,68,68,1) 0%, rgba(239,68,68,0.4) 40%, rgba(239,68,68,0) 70%)`,
+              boxShadow: `0 0 ${glowRadius}px ${glowRadius/2}px rgba(239,68,68,${glowAlpha})`,
+              opacity: 0.5 + intensity * 0.5,
+            }}
+          />
+        )}
       </div>
     );
   }
 
-  // Fallback
+  // 5. Motor DC
+  if (name.includes('MOTOR DC') || name.includes('MOTOR')) {
+    return (
+      <div className="relative flex flex-col items-center">
+        <img 
+          src={imageUrl || "/motor_dc.svg"} 
+          className="w-24 h-auto select-none pointer-events-none filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.5)]" 
+          alt="Motor DC"
+        />
+        <span className="text-[8px] text-slate-400 font-mono mt-1">Motor DC</span>
+      </div>
+    );
+  }
+
+  // 6. Protoboard
+  if (name.includes('PROTOBOARD') || name.includes('BREADBOARD')) {
+    return (
+      <div className="relative">
+        <img src={imageUrl || "/protoboard.svg"} className="w-72 h-auto select-none pointer-events-none filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)]" alt="Protoboard" />
+      </div>
+    );
+  }
+
+  // Fallback para itens genéricos ou com URLs específicas
+  if (imageUrl) {
+    return (
+      <div className="relative flex flex-col items-center">
+        <img src={imageUrl} className="w-20 h-auto select-none pointer-events-none filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.4)]" alt={label} />
+        <span className="text-[8px] text-slate-400 font-mono mt-1">{label}</span>
+      </div>
+    );
+  }
+
+  // Fallback padrão
   return (
     <div className={`w-20 h-20 rounded shadow-lg border-2 flex items-center justify-center flex-col transition-colors ${isHigh ? 'bg-emerald-800 border-emerald-500' : 'bg-slate-800 border-slate-600'}`}>
       <Cpu size={32} className={isHigh ? 'text-emerald-300' : 'text-slate-400'} />
@@ -146,28 +150,37 @@ const NodeIcon = ({ iconName }) => {
   }
 };
 
-// 🔥 ALTERAÇÃO 3: MakerNode passa pwmValue pro HardwareRenderer
+// 🔥 ALTERAÇÃO 3: MakerNode passa pwmValue pro HardwareRenderer com Handles invisíveis/neon (Fase 2)
 const MakerNode = ({ data }) => {
   const isHigh = data.isHigh || false;
   const pwmValue = data.pwmValue || 0;
-  const sendAnalogSignal = useMakerStore(s => s.sendAnalogSignal);
 
   return (
     <div className="relative group cursor-pointer flex justify-center items-center">
-      <Handle type="target" position={Position.Top} className="w-3 h-3 bg-slate-400 border-2 border-slate-700 hover:scale-150 transition-transform z-20 pointer-events-auto" />
+      {/* Target Pin (Input): Invisível por padrão, acende em verde neon no hover do nó */}
+      <Handle 
+        type="target" 
+        position={Position.Top} 
+        className="!w-2.5 !h-2.5 !bg-emerald-400 !border !border-emerald-600 !shadow-[0_0_8px_#10b981] opacity-0 group-hover:opacity-100 hover:!scale-125 transition-all z-20 pointer-events-auto" 
+      />
 
       <HardwareRenderer 
         label={data.label} 
         isHigh={isHigh} 
         pwmValue={pwmValue} 
-        onSliderChange={(val) => sendAnalogSignal(data.pin || 11, val)}
+        imageUrl={data.imageUrl}
       />
 
       <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none border border-slate-700 z-30">
         {data.label}
       </div>
 
-      <Handle type="source" position={Position.Bottom} className="w-3 h-3 bg-emerald-500 border-2 border-emerald-900 hover:scale-150 transition-transform z-20 pointer-events-auto" />
+      {/* Source Pin (Output): Invisível por padrão, acende em verde neon no hover do nó */}
+      <Handle 
+        type="source" 
+        position={Position.Bottom} 
+        className="!w-2.5 !h-2.5 !bg-emerald-500 !border !border-emerald-700 !shadow-[0_0_8px_#10b981] opacity-0 group-hover:opacity-100 hover:!scale-125 transition-all z-20 pointer-events-auto" 
+      />
     </div>
   );
 };
@@ -179,7 +192,7 @@ const Sidebar = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    axios.get('http://127.0.0.1:5000/components')
+    axios.get(`http://${window.location.hostname}:5000/components`)
       .then(response => {
         setComponents(response.data);
         setLoading(false);
@@ -190,8 +203,8 @@ const Sidebar = () => {
       });
   }, []);
 
-  const onDragStart = (event, nodeType, label, icon) => {
-    event.dataTransfer.setData('application/reactflow', JSON.stringify({ nodeType: 'maker', label, icon }));
+  const onDragStart = (event, nodeType, label, icon, imageUrl) => {
+    event.dataTransfer.setData('application/reactflow', JSON.stringify({ nodeType: 'maker', label, icon, imageUrl }));
     event.dataTransfer.effectAllowed = 'move';
   };
 
@@ -218,7 +231,7 @@ const Sidebar = () => {
             <div
               key={comp.id}
               className={`bg-slate-800 hover:bg-slate-700 border ${borderClass} p-3 rounded-lg cursor-grab active:cursor-grabbing transition-all flex flex-col gap-2 group`}
-              onDragStart={(e) => onDragStart(e, typeStr, comp.name, iconStr)}
+              onDragStart={(e) => onDragStart(e, typeStr, comp.name, iconStr, comp.image_url)}
               draggable
             >
               <div className="flex items-center gap-3">
@@ -236,6 +249,346 @@ const Sidebar = () => {
         })
       )}
     </aside>
+  );
+};
+
+// --- PAINEL DE CONTROLE DE SENSORES FLUTUANTE ---
+// Clicar no Sensor HC-SR04 abre este painel na bancada para simular o obstáculo em tempo real (Fase 3)
+const SensorControlPanel = ({ node, onClose, onSliderChange }) => {
+  const [val, setVal] = useState(20.0);
+
+  const handleSlider = (value) => {
+    setVal(value);
+    onSliderChange(value);
+  };
+
+  return (
+    <div className="absolute top-4 right-4 bg-slate-900/95 backdrop-blur-md border border-slate-750 p-4 rounded-xl shadow-2xl z-40 w-64 text-slate-200 select-none animate-in fade-in slide-in-from-top-4 duration-200 font-sans">
+      <div className="flex justify-between items-center mb-3">
+        <div className="flex items-center gap-2">
+          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+          <span className="text-xs font-black uppercase tracking-wider text-slate-200">Ajuste de Sensor</span>
+        </div>
+        <button onClick={onClose} className="text-slate-400 hover:text-white transition-colors text-[9px] font-bold uppercase bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-700">Fechar</button>
+      </div>
+      
+      <div className="bg-slate-950/50 border border-white/5 rounded-lg p-3 flex flex-col gap-2">
+        <div className="text-[10px] text-slate-400 font-mono font-bold uppercase">{node.data.label}</div>
+        <div className="flex justify-between items-end mt-1">
+          <span className="text-[9px] text-slate-500 font-mono uppercase">Distância</span>
+          <span className="text-lg font-black font-mono text-emerald-400">{parseFloat(val).toFixed(1)} <span className="text-xs text-slate-400 font-normal">cm</span></span>
+        </div>
+        
+        <input 
+           type="range" 
+           min="2.0" 
+           max="400.0" 
+           step="0.1" 
+           value={val}
+           onChange={(e) => handleSlider(e.target.value)}
+           className="w-full h-1.5 bg-emerald-950 rounded-lg appearance-none cursor-pointer accent-emerald-500 hover:accent-emerald-400 mt-2"
+        />
+        <div className="flex justify-between text-[7px] text-slate-500 font-mono font-bold uppercase mt-1">
+          <span>2.0 cm</span>
+          <span>400.0 cm</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- TRANSPILADOR DE EVENTOS PARA PYTHON (Fase Tática III) ---
+const transpileEventsToPython = (events) => {
+  let py = `# Código autogerado pela Folha de Eventos (Estilo Construct 3)
+import RPi.GPIO as GPIO
+import time
+
+PINO_MOTOR_ESQ = 9
+PINO_MOTOR_DIR = 10
+PINO_LED = 13
+PINO_ULTRASSONICO = 11
+
+print("Iniciando controle por Folha de Eventos...")
+
+while True:
+    try:
+        # Leitura constante do Sensor Ultrassônico (Pino 11)
+        distancia = analogRead(11)
+        
+`;
+
+  events.forEach((evt, idx) => {
+    if (evt.conditions.length === 0) return;
+
+    // Constrói a linha de condição
+    const condLines = evt.conditions.map(c => {
+      let op = "<";
+      if (c.type === "greater") op = ">";
+      if (c.type === "greater_or_equal") op = ">=";
+      if (c.type === "less_or_equal") op = "<=";
+      
+      if (c.target === "sensor") {
+        return `distancia ${op} ${c.value}`;
+      }
+      return "True";
+    });
+
+    const pythonCondition = condLines.join(" and ");
+    py += `        # Evento ${idx + 1}\n`;
+    py += `        if ${pythonCondition}:\n`;
+
+    if (evt.actions.length === 0) {
+      py += `            pass\n`;
+    } else {
+      evt.actions.forEach(a => {
+        if (a.target === "motor_left") {
+          py += `            analogWrite(9, ${a.value})  # Motor Esquerdo = ${a.value}\n`;
+        } else if (a.target === "motor_right") {
+          py += `            analogWrite(10, ${a.value})  # Motor Direito = ${a.value}\n`;
+        } else if (a.target === "led") {
+          py += `            digitalWrite(13, ${a.value})  # LED Vermelho = ${a.value === 1 ? 'LIGADO' : 'DESLIGADO'}\n`;
+        }
+      });
+    }
+    py += `\n`;
+  });
+
+  py += `        time.sleep(0.1)
+    except KeyboardInterrupt:
+        break
+`;
+
+  return py;
+};
+
+// --- COMPONENTE INTERATIVO DA FOLHA DE EVENTOS (Estilo Construct 3) ---
+const EventSheet = ({ events, setEvents }) => {
+  const updateCondition = (evtId, condId, field, value) => {
+    setEvents(prev => prev.map(evt => {
+      if (evt.id !== evtId) return evt;
+      return {
+        ...evt,
+        conditions: evt.conditions.map(c => c.id === condId ? { ...c, [field]: value } : c)
+      };
+    }));
+  };
+
+  const addCondition = (evtId) => {
+    setEvents(prev => prev.map(evt => {
+      if (evt.id !== evtId) return evt;
+      return {
+        ...evt,
+        conditions: [...evt.conditions, { id: "cond_" + Date.now(), target: "sensor", type: "less", value: 60.0 }]
+      };
+    }));
+  };
+
+  const deleteCondition = (evtId, condId) => {
+    setEvents(prev => prev.map(evt => {
+      if (evt.id !== evtId) return evt;
+      return {
+        ...evt,
+        conditions: evt.conditions.filter(c => c.id !== condId)
+      };
+    }));
+  };
+
+  const updateAction = (evtId, actId, field, value) => {
+    setEvents(prev => prev.map(evt => {
+      if (evt.id !== evtId) return evt;
+      return {
+        ...evt,
+        actions: evt.actions.map(a => a.id === actId ? { ...a, [field]: value } : a)
+      };
+    }));
+  };
+
+  const addAction = (evtId) => {
+    setEvents(prev => prev.map(evt => {
+      if (evt.id !== evtId) return evt;
+      return {
+        ...evt,
+        actions: [...evt.actions, { id: "act_" + Date.now(), target: "motor_left", value: 150 }]
+      };
+    }));
+  };
+
+  const deleteAction = (evtId, actId) => {
+    setEvents(prev => prev.map(evt => {
+      if (evt.id !== evtId) return evt;
+      return {
+        ...evt,
+        actions: evt.actions.filter(a => a.id !== actId)
+      };
+    }));
+  };
+
+  const addEvent = () => {
+    setEvents(prev => [
+      ...prev,
+      {
+        id: "evt_" + Date.now(),
+        conditions: [{ id: "cond_" + Date.now(), target: "sensor", type: "less", value: 50.0 }],
+        actions: [{ id: "act_" + Date.now(), target: "motor_left", value: 0 }]
+      }
+    ]);
+  };
+
+  const deleteEvent = (evtId) => {
+    if (window.confirm("Remover este evento da folha?")) {
+      setEvents(prev => prev.filter(evt => evt.id !== evtId));
+    }
+  };
+
+  return (
+    <div className="flex-1 p-3 overflow-y-auto bg-slate-950/40 select-none font-sans space-y-4 max-h-[100%]">
+      {events.map((evt, idx) => (
+        <div key={evt.id} className="border border-slate-800/80 rounded-xl overflow-hidden bg-slate-900/40 backdrop-blur-sm shadow-lg flex flex-col relative group animate-in fade-in slide-in-from-top-2 duration-200">
+          {/* Cabeçalho do evento */}
+          <div className="bg-slate-900/60 px-3 py-1.5 border-b border-slate-800/80 flex justify-between items-center text-[10px] font-mono text-slate-500 uppercase tracking-widest font-bold">
+            <span>Evento #{idx + 1}</span>
+            <button 
+              onClick={() => deleteEvent(evt.id)} 
+              className="text-red-400 hover:text-red-300 transition-colors opacity-0 group-hover:opacity-100 flex items-center gap-1 font-mono uppercase bg-red-950/20 px-1.5 py-0.5 rounded border border-red-900/30"
+            >
+              Deletar
+            </button>
+          </div>
+
+          {/* Grid de Condição -> Ação */}
+          <div className="flex w-full min-h-[90px]">
+            {/* SE (Condição) */}
+            <div className="w-[45%] bg-slate-950/15 border-r border-slate-800/80 p-3 flex flex-col justify-between gap-3">
+              <div className="space-y-2">
+                <span className="text-[8px] font-black tracking-widest text-amber-500 uppercase">SE (Condição)</span>
+                {evt.conditions.map(c => (
+                  <div key={c.id} className="bg-slate-950/40 border border-slate-850 p-2 rounded-lg flex items-center justify-between gap-1.5 text-xs">
+                    <div className="flex flex-col gap-1.5 w-full">
+                      <select 
+                        value={c.target} 
+                        onChange={(e) => updateCondition(evt.id, c.id, 'target', e.target.value)}
+                        className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-1 py-0.5 w-full focus:outline-none"
+                      >
+                        <option value="sensor">Ultrassônico (Pino 11)</option>
+                      </select>
+                      <div className="flex items-center gap-1">
+                        <select 
+                          value={c.type} 
+                          onChange={(e) => updateCondition(evt.id, c.id, 'type', e.target.value)}
+                          className="bg-slate-800 border border-slate-700 text-[10px] font-mono text-emerald-400 rounded px-1 py-0.5 focus:outline-none font-bold"
+                        >
+                          <option value="less">&lt;</option>
+                          <option value="less_or_equal">&lt;=</option>
+                          <option value="greater">&gt;</option>
+                          <option value="greater_or_equal">&gt;=</option>
+                        </select>
+                        <input 
+                          type="number" 
+                          value={c.value} 
+                          onChange={(e) => updateCondition(evt.id, c.id, 'value', parseFloat(e.target.value) || 0)}
+                          className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-1 py-0.5 w-10 text-center focus:outline-none font-mono"
+                        />
+                        <span className="text-[8px] text-slate-500 uppercase font-mono">cm</span>
+                      </div>
+                    </div>
+                    <button 
+                      onClick={() => deleteCondition(evt.id, c.id)} 
+                      className="text-slate-500 hover:text-red-400 transition-colors p-0.5"
+                      title="Deletar Condição"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button 
+                onClick={() => addCondition(evt.id)} 
+                className="text-[8px] font-black uppercase text-slate-400 hover:text-emerald-400 transition-colors self-start border border-dashed border-slate-700/60 px-1.5 py-0.5 rounded hover:border-emerald-500/40"
+              >
+                + Condição
+              </button>
+            </div>
+
+            {/* ENTÃO (Ação) */}
+            <div className="w-[55%] p-3 flex flex-col justify-between gap-3">
+              <div className="space-y-2">
+                <span className="text-[8px] font-black tracking-widest text-blue-400 uppercase">ENTÃO (Ação)</span>
+                {evt.actions.map(a => (
+                  <div key={a.id} className="bg-slate-950/40 border border-slate-850 p-2 rounded-lg flex items-center justify-between gap-1.5 text-xs">
+                    <div className="flex flex-col gap-1.5 w-full">
+                      <select 
+                        value={a.target} 
+                        onChange={(e) => {
+                          const target = e.target.value;
+                          const val = target === 'led' ? 1 : 150;
+                          setEvents(prev => prev.map(ev => {
+                            if (ev.id !== evt.id) return ev;
+                            return {
+                              ...ev,
+                              actions: ev.actions.map(act => act.id === a.id ? { ...act, target, value: val } : act)
+                            };
+                          }));
+                        }}
+                        className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-1 py-0.5 w-full focus:outline-none"
+                      >
+                        <option value="motor_left">Motor Esquerdo (Pino 9)</option>
+                        <option value="motor_right">Motor Direito (Pino 10)</option>
+                        <option value="led">LED Vermelho (Pino 13)</option>
+                      </select>
+                      
+                      <div className="flex items-center gap-1.5">
+                        {a.target === "led" ? (
+                          <select 
+                            value={a.value} 
+                            onChange={(e) => updateAction(evt.id, a.id, 'value', parseInt(e.target.value))}
+                            className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-1 py-0.5 focus:outline-none font-bold"
+                          >
+                            <option value={1}>LIGAR</option>
+                            <option value={0}>DESLIGAR</option>
+                          </select>
+                        ) : (
+                          <div className="flex items-center gap-1.5 w-full">
+                            <input 
+                              type="range" 
+                              min="0" 
+                              max="255" 
+                              value={a.value} 
+                              onChange={(e) => updateAction(evt.id, a.id, 'value', parseInt(e.target.value))}
+                              className="w-full accent-emerald-500 h-1 rounded appearance-none bg-slate-800"
+                            />
+                            <span className="text-[8px] font-mono text-emerald-400 font-bold bg-slate-950/60 px-1 rounded border border-white/5 w-6 text-center">{a.value}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <button 
+                      onClick={() => deleteAction(evt.id, a.id)} 
+                      className="text-slate-500 hover:text-red-400 transition-colors p-0.5"
+                      title="Deletar Ação"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button 
+                onClick={() => addAction(evt.id)} 
+                className="text-[8px] font-black uppercase text-slate-400 hover:text-emerald-400 transition-colors self-start border border-dashed border-slate-700/60 px-1.5 py-0.5 rounded hover:border-emerald-500/40"
+              >
+                + Ação
+              </button>
+            </div>
+          </div>
+        </div>
+      ))}
+
+      <button 
+        onClick={addEvent} 
+        className="w-full bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 border border-dashed border-emerald-500/30 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 hover:scale-[1.01] active:scale-[0.99] shadow-inner mb-4"
+      >
+        + Adicionar Novo Evento
+      </button>
+    </div>
   );
 };
 
@@ -262,19 +615,54 @@ while True:
   const [logs, setLogs] = useState(["[SISTEMA]: Inicializando Ambiente Maker Lab..."]);
   const [isSimulating, setIsSimulating] = useState(false);
   const [showArena, setShowArena] = useState(false);
+  const [selectedSensorNode, setSelectedSensorNode] = useState(null);
+  
+  // Abas de Código / Eventos dinâmicos estilo Construct 3 (Fase Tática III)
+  const [activeRightTab, setActiveRightTab] = useState("events"); // "events" ou "code"
+  const [events, setEvents] = useState([
+    {
+      id: "evt_1",
+      conditions: [
+        { id: "c1", target: "sensor", type: "less", value: 60.0 }
+      ],
+      actions: [
+        { id: "a1", target: "motor_left", value: 0 },
+        { id: "a2", target: "motor_right", value: 0 },
+        { id: "a3", target: "led", value: 1 }
+      ]
+    },
+    {
+      id: "evt_2",
+      conditions: [
+        { id: "c2", target: "sensor", type: "greater_or_equal", value: 60.0 }
+      ],
+      actions: [
+        { id: "a4", target: "motor_left", value: 180 },
+        { id: "a5", target: "motor_right", value: 180 },
+        { id: "a6", target: "led", value: 0 }
+      ]
+    }
+  ]);
+
+  // Transpilador automático Reativo em tempo real
+  useEffect(() => {
+    const py = transpileEventsToPython(events);
+    setCode(py);
+  }, [events]);
 
   const lastClickRef = useRef(0);
   const pin14StateRef = useRef(0);
 
   const nodeTypes = useMemo(() => initialNodeTypes, []);
   const setSocket = useMakerStore(s => s.setSocket);
+  const sendAnalogSignal = useMakerStore(s => s.sendAnalogSignal);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [logs]);
 
   useEffect(() => {
-    socketRef.current = new WebSocket('ws://localhost:8080/ws/lab');
+    socketRef.current = new WebSocket(`ws://${window.location.hostname}:8080/ws/lab`);
     setSocket(socketRef.current);
     
     socketRef.current.onopen = () => setLogs(prev => [...prev, "[SISTEMA]: Conectado ao Orquestrador Go."]);
@@ -376,7 +764,7 @@ while True:
   }, [setNodes]);
 
   useEffect(() => {
-    axios.get('http://127.0.0.1:5000/project/1')
+    axios.get(`http://${window.location.hostname}:5000/project/1`)
       .then(response => {
         const data = response.data;
         if (data.circuit_data?.nodes) {
@@ -405,7 +793,7 @@ while True:
     const rawData = event.dataTransfer.getData('application/reactflow');
     if (!rawData) return;
 
-    const { nodeType, label, icon } = JSON.parse(rawData);
+    const { nodeType, label, icon, imageUrl } = JSON.parse(rawData);
     const position = reactFlowInstance.screenToFlowPosition({
       x: event.clientX - reactFlowBounds.left,
       y: event.clientY - reactFlowBounds.top,
@@ -415,7 +803,7 @@ while True:
       id: `comp_${Date.now()}`,
       type: nodeType,
       position,
-      data: { label, icon, isHigh: false, pwmValue: 0 },
+      data: { label, icon, imageUrl, isHigh: false, pwmValue: 0 },
       style: {}
     };
     setNodes((nds) => nds.concat(newNode));
@@ -423,7 +811,7 @@ while True:
 
   const handleSave = async () => {
     try {
-      await axios.post('http://127.0.0.1:5000/save', { project_id: 1, nodes, edges, code });
+      await axios.post(`http://${window.location.hostname}:5000/save`, { project_id: 1, nodes, edges, code });
       setLogs(prev => [...prev, "[SISTEMA]: 💾 Projeto salvo no SQLite com sucesso!"]);
     } catch (error) {
       setLogs(prev => [...prev, "[ERRO]: Falha ao salvar o projeto."]);
@@ -450,7 +838,7 @@ while True:
     setIsSimulating(true);
     setLogs(prev => [...prev, "-----------------------------------", "[SISTEMA]: Iniciando rotina de simulação..."]);
     try {
-      const response = await axios.post('http://127.0.0.1:5000/simulate', {
+      const response = await axios.post(`http://${window.location.hostname}:5000/simulate`, {
         project_id: 1,
         command: `Simulação de ${nodes.length} peças`
       });
@@ -474,25 +862,29 @@ while True:
   };
 
   const onNodeClick = useCallback((event, node) => {
-    if (!isSimulating) return;
+    const label = node.data.label ? node.data.label.toUpperCase() : '';
+    if (label.includes("SENSOR") || label.includes("HC-SR04")) {
+      setSelectedSensorNode(node);
+    } else if (isSimulating) {
+      const now = Date.now();
+      if (now - lastClickRef.current < 100) return;
+      lastClickRef.current = now;
 
-    const now = Date.now();
-    if (now - lastClickRef.current < 100) return;
-    lastClickRef.current = now;
+      pin14StateRef.current = pin14StateRef.current === 0 ? 1 : 0;
 
-    pin14StateRef.current = pin14StateRef.current === 0 ? 1 : 0;
-
-    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({
-        project_id: 1,
-        type: "gpio_input",
-        // 🔥 ALTERAÇÃO 5: Protocolo Universal — formato PIN_{pino}_D_{valor}
-        payload: `PIN_14_D_${pin14StateRef.current}`
-      }));
+      if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+        socketRef.current.send(JSON.stringify({
+          project_id: 1,
+          type: "gpio_input",
+          payload: `PIN_14_D_${pin14StateRef.current}`
+        }));
+      }
     }
   }, [isSimulating]);
 
-  const onPaneClick = useCallback(() => { }, []);
+  const onPaneClick = useCallback(() => { 
+    setSelectedSensorNode(null);
+  }, []);
 
   return (
     <div className="flex flex-col h-screen bg-slate-950 font-sans select-none text-slate-200">
@@ -541,12 +933,22 @@ while True:
               nodeTypes={nodeTypes}
               onNodeClick={onNodeClick}
               onPaneClick={onPaneClick}
+              snapToGrid={true}
+              snapGrid={[15, 15]}
               fitView
             >
               <Background color="#475569" gap={20} size={2} variant="dots" className="bg-[#0f172a]" />
               <Controls className="bg-slate-800 border-slate-700 fill-emerald-500" />
               <MiniMap nodeColor="#10b981" maskColor="rgba(15, 23, 42, 0.8)" className="bg-slate-800 border border-slate-700 rounded-lg" />
             </ReactFlow>
+
+            {selectedSensorNode && (
+              <SensorControlPanel 
+                node={selectedSensorNode}
+                onClose={() => setSelectedSensorNode(null)}
+                onSliderChange={(val) => sendAnalogSignal(selectedSensorNode.data.pin || 11, val)}
+              />
+            )}
           </div>
           
           {showArena && (
@@ -558,11 +960,39 @@ while True:
 
         <div className="w-112.5 border-l border-slate-800 flex flex-col shrink-0 z-10 shadow-2xl bg-slate-900">
           <div className="flex flex-col h-[60%] border-b border-slate-800">
-            <div className="h-10 bg-slate-900 flex items-center px-4 gap-2 text-slate-300 text-xs font-bold tracking-widest uppercase shrink-0">
-              <Code2 size={16} className="text-emerald-500" /> Sandbox Python
+            {/* Header com Abas Estilo Construct 3 */}
+            <div className="h-10 bg-slate-900 flex items-center justify-between px-4 border-b border-slate-800 shrink-0">
+              <div className="flex gap-2">
+                <button 
+                  onClick={() => setActiveRightTab("events")} 
+                  className={`text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded transition-all flex items-center gap-1.5 ${activeRightTab === 'events' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-md' : 'text-slate-400 hover:text-slate-200'}`}
+                >
+                  <Zap size={12} /> Folha de Eventos
+                </button>
+                <button 
+                  onClick={() => setActiveRightTab("code")} 
+                  className={`text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded transition-all flex items-center gap-1.5 ${activeRightTab === 'code' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-md' : 'text-slate-400 hover:text-slate-200'}`}
+                >
+                  <Code2 size={12} /> Código Python
+                </button>
+              </div>
+              <span className="text-[8px] font-mono text-slate-500 uppercase font-black tracking-tighter">Construct Engine</span>
             </div>
-            <div className="flex-1 pt-2 bg-[#1e1e1e]">
-              <Editor height="100%" defaultLanguage="python" theme="vs-dark" value={code} onChange={setCode} options={{ minimap: { enabled: false }, fontSize: 14, fontFamily: "Fira Code, monospace" }} />
+
+            {/* Conteúdo Dinâmico da Aba selecionada */}
+            <div className="flex-1 bg-[#1e1e1e] overflow-hidden flex flex-col">
+              {activeRightTab === "events" ? (
+                <EventSheet events={events} setEvents={setEvents} />
+              ) : (
+                <Editor 
+                  height="100%" 
+                  defaultLanguage="python" 
+                  theme="vs-dark" 
+                  value={code} 
+                  onChange={setCode} 
+                  options={{ minimap: { enabled: false }, fontSize: 14, fontFamily: "Fira Code, monospace" }} 
+                />
+              )}
             </div>
           </div>
           <div className="flex flex-col h-[40%] bg-[#0d1117]">
