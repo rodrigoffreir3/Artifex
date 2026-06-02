@@ -19,6 +19,11 @@ db_uri = os.getenv("DATABASE_URL")
 if not db_uri:
     DB_PATH = os.path.join(BASE_DIR, 'instance', 'hardware.db')
     db_uri = f'sqlite:///{DB_PATH}'
+elif db_uri.startswith("sqlite:///"):
+    # Converte caminho relativo em absoluto relativo a BASE_DIR
+    rel_path = db_uri.replace("sqlite:///", "")
+    if not os.path.isabs(rel_path):
+        db_uri = f"sqlite:///{os.path.abspath(os.path.join(BASE_DIR, rel_path))}"
 
 app.config['SQLALCHEMY_DATABASE_URI'] = db_uri
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False

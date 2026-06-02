@@ -32,10 +32,14 @@ def create_app():
     app = Flask(__name__)
     
     db_uri = os.getenv("DATABASE_URL")
+    basedir = os.path.abspath(os.path.dirname(__file__))
     if not db_uri:
-        basedir = os.path.abspath(os.path.dirname(__file__))
         db_path = os.path.join(basedir, 'instance', 'hardware.db')
         db_uri = f'sqlite:///{db_path}'
+    elif db_uri.startswith("sqlite:///"):
+        rel_path = db_uri.replace("sqlite:///", "")
+        if not os.path.isabs(rel_path):
+            db_uri = f"sqlite:///{os.path.abspath(os.path.join(basedir, rel_path))}"
         
     app.config['SQLALCHEMY_DATABASE_URI'] = db_uri
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
