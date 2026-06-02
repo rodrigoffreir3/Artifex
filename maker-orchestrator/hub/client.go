@@ -2,6 +2,7 @@ package hub
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -19,7 +21,17 @@ var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
 	CheckOrigin: func(r *http.Request) bool {
-		return true
+		origin := r.Header.Get("Origin")
+		allowed := os.Getenv("CORS_ORIGINS")
+		if allowed == "" {
+			return true // dev fallback
+		}
+		for _, o := range strings.Split(allowed, ",") {
+			if strings.TrimSpace(o) == origin {
+				return true
+			}
+		}
+		return false
 	},
 }
 
@@ -362,7 +374,7 @@ func (c *Client) readPump() {
 			// Executa o ast_guard.py (carregando do ambiente para compatibilidade Docker)
 			guardPath := os.Getenv("AST_GUARD_PATH")
 			if guardPath == "" {
-				guardPath = "/home/usuario/projetos/Maker-Lab-PaaS/brain/ast_guard.py"
+				log.Fatal("🚨 [SEGURANÇA]: A variável AST_GUARD_PATH não está configurada! O orquestrador não pode operar sem o AST Guard.")
 			}
 			astCmd := exec.Command("python3", guardPath, astUserFile.Name())
 
@@ -394,8 +406,10 @@ func (c *Client) readPump() {
 			}
 			tmpFile.Close()
 
-			// Nota: Roda no Docker com limites estritos (SPEC-005-A)
-			cmd := exec.Command("docker", "run",
+			// Nota: Roda no Docker com limites estritos (SPEC-005-A) e timeout rígido de 30 segundos
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			// Guardamos a função cancel na goroutine de limpeza abaixo para evitar leak
+			cmd := exec.CommandContext(ctx, "docker", "run",
 				"--rm",
 				"--network=none",
 				"--memory=64m",
@@ -456,6 +470,7 @@ func (c *Client) readPump() {
 
 			// Goroutine de limpeza: aguarda pipes fecharem, limpa estado e arquivo temporário
 			go func() {
+				defer cancel()
 				wg.Wait()
 				cmd.Wait()
 				os.Remove(tmpFile.Name())

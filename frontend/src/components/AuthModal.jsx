@@ -33,8 +33,8 @@ export default function AuthModal({ onAuthSuccess }) {
         throw new Error(data.error || 'Erro na autenticação');
       }
 
-      localStorage.setItem('maker_token', data.token);
-      localStorage.setItem('maker_username', data.username);
+      sessionStorage.setItem('maker_token', data.token);
+      sessionStorage.setItem('maker_username', data.username);
       onAuthSuccess(data.token, data.username);
     } catch (err) {
       setError(err.message);

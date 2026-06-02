@@ -122,7 +122,11 @@ TEST_CASES = [
         "code": "IMPORT OS\nOS.SYSTEM('echo bypass')",
         "expect_block": True,
     },
-
+    {
+        "name": "breakpoint() perigoso",
+        "code": "breakpoint()",
+        "expect_block": True,
+    },
     # --- Código legítimo (NÃO deve ser bloqueado) ---
     {
         "name": "código legítimo — LED pisca",

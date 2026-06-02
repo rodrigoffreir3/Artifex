@@ -11,7 +11,7 @@ FORBIDDEN_MODULES = {
 # Funções embutidas (built-ins) perigosas que estão bloqueadas
 FORBIDDEN_BUILTINS = {
     'eval', 'exec', 'compile', 'open', '__import__', 'globals', 'locals', 
-    'getattr', 'setattr', 'delattr', 'hasattr'
+    'getattr', 'setattr', 'delattr', 'hasattr', 'breakpoint'
 }
 
 # Atributos mágicos/internos que podem ser usados para contornar o sandbox

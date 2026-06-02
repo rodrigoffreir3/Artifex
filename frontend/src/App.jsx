@@ -21,7 +21,7 @@ import AuthModal from './components/AuthModal';
 
 // Configura o interceptor global do Axios para incluir o JWT em todas as requisições (SPEC-006)
 axios.interceptors.request.use((config) => {
-  const token = localStorage.getItem('maker_token');
+  const token = sessionStorage.getItem('maker_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -851,7 +851,7 @@ const EventSheet = ({ events, setEvents }) => {
 };
 
 // --- MOTOR DE VALIDAÇÃO ELÉTRICA (BURNING & SHORT-CIRCUITS) ---
-const checkElectricalFaults = (nodes, edges, setNodes, setLogs, isSimulating, setIsSimulating, socketRef) => {
+const checkElectricalFaults = (nodes, edges, setNodes, setLogs, isSimulating, setIsSimulating, socketRef, activeProjectId) => {
   let hasShortCircuit = false;
   let burnedNodeIds = new Set();
   let logMsgs = [];
@@ -902,7 +902,7 @@ const checkElectricalFaults = (nodes, edges, setNodes, setLogs, isSimulating, se
     if (hasShortCircuit && isSimulating) {
       setIsSimulating(false);
       if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-        socketRef.current.send(JSON.stringify({ project_id: 1, type: "simulation_stop", payload: "" }));
+        socketRef.current.send(JSON.stringify({ project_id: activeProjectId || 1, type: "simulation_stop", payload: "" }));
       }
     }
   } else {
@@ -942,8 +942,8 @@ while True:
   const [selectedSensorNode, setSelectedSensorNode] = useState(null);
 
   // Estados de Autenticação e Multi-Tenant (SPEC-006)
-  const [token, setToken] = useState(localStorage.getItem('maker_token') || null);
-  const [usernameState, setUsernameState] = useState(localStorage.getItem('maker_username') || '');
+  const [token, setToken] = useState(sessionStorage.getItem('maker_token') || null);
+  const [usernameState, setUsernameState] = useState(sessionStorage.getItem('maker_username') || '');
   const [myProjects, setMyProjects] = useState([]);
   const [activeProjectId, setActiveProjectId] = useState(null);
   
@@ -1138,8 +1138,8 @@ while True:
   }, [token, activeProjectId, setNodes, setEdges]);
 
   const handleLogout = () => {
-    localStorage.removeItem('maker_token');
-    localStorage.removeItem('maker_username');
+    sessionStorage.removeItem('maker_token');
+    sessionStorage.removeItem('maker_username');
     setToken(null);
     setUsernameState('');
     setMyProjects([]);
@@ -1170,8 +1170,8 @@ while True:
 
   // Monitora conexões elétricas e valida curtos/sobretensões em tempo real
   useEffect(() => {
-    checkElectricalFaults(nodes, edges, setNodes, setLogs, isSimulating, setIsSimulating, socketRef);
-  }, [edges]);
+    checkElectricalFaults(nodes, edges, setNodes, setLogs, isSimulating, setIsSimulating, socketRef, activeProjectId);
+  }, [edges, activeProjectId]);
 
   const onDrop = useCallback((event) => {
     event.preventDefault();

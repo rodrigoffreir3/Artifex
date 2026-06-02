@@ -7,7 +7,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copia o código fonte do backend
-COPY app.py models.py ./
+COPY models.py ./
 COPY brain/ ./brain/
 
 # Expõe a porta da API do gateway
