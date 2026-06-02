@@ -5,14 +5,16 @@ export const useMakerStore = create((set, get) => ({
   socket: null,
   motors: { left: 0, right: 0 },
 
+  activeProjectId: null,
   setSocket: (wsInstance) => set({ socket: wsInstance }),
+  setActiveProjectId: (id) => set({ activeProjectId: id }),
 
   updateMotorState: (side, pwmValue) => set((state) => ({
     motors: { ...state.motors, [side]: pwmValue }
   })),
 
   sendAnalogSignal: (pin, rawValue, type = 'gpio_input') => {
-    const { socket } = get();
+    const { socket, activeProjectId } = get();
     
     // Validate value assuming HC-SR04 bounds (2.0 to 400.0 cm)
     // For a generic component we could pass bounds, but fixing to HC-SR04 for this phase.
@@ -22,7 +24,7 @@ export const useMakerStore = create((set, get) => ({
       const payloadString = `PIN_${pin}_A_${cleanValue}`;
       
       const message = {
-        project_id: 1, // hardcoded as in the original App.jsx setup
+        project_id: activeProjectId || 1, // dinâmico da store de acordo com o projeto autenticado do usuário
         type: type,
         payload: payloadString
       };

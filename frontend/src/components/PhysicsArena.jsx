@@ -21,7 +21,7 @@ function lineIntersection(p1, p2, p3, p4) {
   return null;
 }
 
-const PhysicsArena = () => {
+const PhysicsArena = ({ nodes = [] }) => {
   const sceneRef = useRef(null);
   const engineRef = useRef(null);
   const renderRef = useRef(null);
@@ -36,6 +36,12 @@ const PhysicsArena = () => {
   // Refs de rede para controlar a telemetria WebSocket (Prevenção de sobrecarga no Go/Python)
   const lastSentTimeRef = useRef(0);
   const lastSentValueRef = useRef(0);
+
+  // Determina se o sensor HC-SR04 está de fato montado na bancada e íntegro (SPEC-004)
+  const isSensorActive = nodes.some(node => {
+    const label = node.data?.label ? node.data.label.toUpperCase() : '';
+    return (label.includes("SENSOR") || label.includes("HC-SR04")) && !node.data?.burned;
+  });
 
   useEffect(() => {
     // 1. Inscrição nas alterações de velocidade dos motores no Zustand
@@ -172,11 +178,14 @@ const PhysicsArena = () => {
       distanceValue = minDistance;
 
       // --- TRANSMISSÃO DE SINAIS DO LOOP FECHADO (React -> Go -> Python) ---
+      // SÓ emite sinal de telemetria se o sensor estiver ativamente conectado na bancada (SPEC-004)
       const now = Date.now();
       if (now - lastSentTimeRef.current > 100) { // Limitado a 10Hz para leveza total
         const diff = Math.abs(distanceValue - lastSentValueRef.current);
         if (diff > 0.4) {
-          useMakerStore.getState().sendAnalogSignal(11, parseFloat(distanceValue.toFixed(1)));
+          if (isSensorActive) {
+            useMakerStore.getState().sendAnalogSignal(11, parseFloat(distanceValue.toFixed(1)));
+          }
           lastSentTimeRef.current = now;
           lastSentValueRef.current = distanceValue;
           setSensorDistance(distanceValue);
@@ -193,14 +202,14 @@ const PhysicsArena = () => {
       context.beginPath();
       context.moveTo(rayStart.x, rayStart.y);
       context.lineTo(rayEnd.x, rayEnd.y);
-      context.strokeStyle = 'rgba(239, 68, 68, 0.45)'; // Vermelho suave
+      context.strokeStyle = isSensorActive ? 'rgba(239, 68, 68, 0.45)' : 'rgba(100, 116, 139, 0.2)'; // Vermelho se ativo, Cinza claro se inativo
       context.lineWidth = 1.5;
       context.setLineDash([4, 4]); // Efeito tracejado
       context.stroke();
       context.setLineDash([]); // Reseta estilo
 
       // Desenha o ponto sólido vermelho onde há colisão
-      if (distanceValue < 300) {
+      if (distanceValue < 300 && isSensorActive) {
         const hitX = rayStart.x + headingVec.x * distanceValue;
         const hitY = rayStart.y + headingVec.y * distanceValue;
         context.beginPath();
@@ -230,7 +239,7 @@ const PhysicsArena = () => {
       render.context = null;
       render.textures = {};
     };
-  }, []);
+  }, [nodes, isSensorActive]); // Re-liga o Matter loop quando os nós da bancada mudam de status ou presença
 
   return (
     <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 border-r border-slate-800 relative">
@@ -240,8 +249,12 @@ const PhysicsArena = () => {
       </div>
       <div ref={sceneRef} className="rounded-lg overflow-hidden border-2 border-slate-700 shadow-[0_0_20px_rgba(16,185,129,0.15)] bg-slate-900 relative" style={{ width: 400, height: 600 }}>
         {/* Painel do Sensor de Distância integrado na tela da Arena */}
-        <div className="absolute top-4 left-4 text-[9px] font-mono text-emerald-400 bg-slate-950/85 px-2.5 py-1 rounded border border-emerald-500/20 z-10 shadow-lg select-none">
-          SENSOR ULTRASSÔNICO (Pino 11): <span className="font-bold">{sensorDistance.toFixed(1)} cm</span>
+        <div className={`absolute top-4 left-4 text-[9px] font-mono bg-slate-950/85 px-2.5 py-1 rounded border z-10 shadow-lg select-none ${isSensorActive ? 'text-emerald-400 border-emerald-500/20' : 'text-slate-400 border-slate-700'}`}>
+          {isSensorActive ? (
+            <>SENSOR ULTRASSÔNICO (Pino 11): <span className="font-bold">{sensorDistance.toFixed(1)} cm</span></>
+          ) : (
+            <span className="text-red-400">⚠️ SENSOR DESCONECTADO OU DANIFICADO</span>
+          )}
         </div>
       </div>
     </div>

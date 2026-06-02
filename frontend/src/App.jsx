@@ -565,13 +565,15 @@ PINO_MOTOR_ESQ = 9
 PINO_MOTOR_DIR = 10
 PINO_LED = 13
 PINO_ULTRASSONICO = 11
+PINO_PIR = 14
 
 print("Iniciando controle por Folha de Eventos...")
 
 while True:
     try:
-        # Leitura constante do Sensor Ultrassônico (Pino 11)
+        # Leituras constantes de Sensores
         distancia = analogRead(11)
+        presenca = digitalRead(14)
         
 `;
 
@@ -584,9 +586,12 @@ while True:
       if (c.type === "greater") op = ">";
       if (c.type === "greater_or_equal") op = ">=";
       if (c.type === "less_or_equal") op = "<=";
+      if (c.type === "equal") op = "==";
       
       if (c.target === "sensor") {
         return `distancia ${op} ${c.value}`;
+      } else if (c.target === "pir") {
+        return `presenca == ${c.value}`;
       }
       return "True";
     });
@@ -605,6 +610,10 @@ while True:
           py += `            analogWrite(10, ${a.value})  # Motor Direito = ${a.value}\n`;
         } else if (a.target === "led") {
           py += `            digitalWrite(13, ${a.value})  # LED Vermelho = ${a.value === 1 ? 'LIGADO' : 'DESLIGADO'}\n`;
+        } else if (a.target === "print") {
+          py += `            print(${a.value})  # Imprimir log do usuário\n`;
+        } else if (a.target === "sleep") {
+          py += `            time.sleep(${a.value})  # Esperar ${a.value} segundos\n`;
         }
       });
     }
@@ -724,29 +733,55 @@ const EventSheet = ({ events, setEvents }) => {
                     <div className="flex flex-col gap-1.5 w-full">
                       <select 
                         value={c.target} 
-                        onChange={(e) => updateCondition(evt.id, c.id, 'target', e.target.value)}
+                        onChange={(e) => {
+                          const target = e.target.value;
+                          const val = target === 'pir' ? 1 : 60.0;
+                          setEvents(prev => prev.map(ev => {
+                            if (ev.id !== evt.id) return ev;
+                            return {
+                              ...ev,
+                              conditions: ev.conditions.map(cond => cond.id === c.id ? { ...cond, target, value: val, type: target === 'pir' ? 'equal' : 'less' } : cond)
+                            };
+                          }));
+                        }}
                         className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-1 py-0.5 w-full focus:outline-none"
                       >
                         <option value="sensor">Ultrassônico (Pino 11)</option>
+                        <option value="pir">Presença PIR (Pino 14)</option>
                       </select>
                       <div className="flex items-center gap-1">
-                        <select 
-                          value={c.type} 
-                          onChange={(e) => updateCondition(evt.id, c.id, 'type', e.target.value)}
-                          className="bg-slate-800 border border-slate-700 text-[10px] font-mono text-emerald-400 rounded px-1 py-0.5 focus:outline-none font-bold"
-                        >
-                          <option value="less">&lt;</option>
-                          <option value="less_or_equal">&lt;=</option>
-                          <option value="greater">&gt;</option>
-                          <option value="greater_or_equal">&gt;=</option>
-                        </select>
-                        <input 
-                          type="number" 
-                          value={c.value} 
-                          onChange={(e) => updateCondition(evt.id, c.id, 'value', parseFloat(e.target.value) || 0)}
-                          className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-1 py-0.5 w-10 text-center focus:outline-none font-mono"
-                        />
-                        <span className="text-[8px] text-slate-500 uppercase font-mono">cm</span>
+                        {c.target === "pir" ? (
+                          <>
+                            <select 
+                              value={c.value} 
+                              onChange={(e) => updateCondition(evt.id, c.id, 'value', parseInt(e.target.value))}
+                              className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-1 py-0.5 focus:outline-none font-bold"
+                            >
+                              <option value={1}>MOVIMENTO</option>
+                              <option value={0}>NENHUM</option>
+                            </select>
+                          </>
+                        ) : (
+                          <>
+                            <select 
+                              value={c.type} 
+                              onChange={(e) => updateCondition(evt.id, c.id, 'type', e.target.value)}
+                              className="bg-slate-800 border border-slate-700 text-[10px] font-mono text-emerald-400 rounded px-1 py-0.5 focus:outline-none font-bold"
+                            >
+                              <option value="less">&lt;</option>
+                              <option value="less_or_equal">&lt;=</option>
+                              <option value="greater">&gt;</option>
+                              <option value="greater_or_equal">&gt;=</option>
+                            </select>
+                            <input 
+                              type="number" 
+                              value={c.value} 
+                              onChange={(e) => updateCondition(evt.id, c.id, 'value', parseFloat(e.target.value) || 0)}
+                              className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-1 py-0.5 w-10 text-center focus:outline-none font-mono"
+                            />
+                            <span className="text-[8px] text-slate-500 uppercase font-mono">cm</span>
+                          </>
+                        )}
                       </div>
                     </div>
                     <button 
@@ -778,7 +813,10 @@ const EventSheet = ({ events, setEvents }) => {
                         value={a.target} 
                         onChange={(e) => {
                           const target = e.target.value;
-                          const val = target === 'led' ? 1 : 150;
+                          let val = 150;
+                          if (target === 'led') val = 1;
+                          else if (target === 'sleep') val = 1.0;
+                          else if (target === 'print') val = '"Detectado!"';
                           setEvents(prev => prev.map(ev => {
                             if (ev.id !== evt.id) return ev;
                             return {
@@ -792,6 +830,8 @@ const EventSheet = ({ events, setEvents }) => {
                         <option value="motor_left">Motor Esquerdo (Pino 9)</option>
                         <option value="motor_right">Motor Direito (Pino 10)</option>
                         <option value="led">LED Vermelho (Pino 13)</option>
+                        <option value="print">Imprimir Mensagem</option>
+                        <option value="sleep">Esperar Segundos</option>
                       </select>
                       
                       <div className="flex items-center gap-1.5">
@@ -804,6 +844,26 @@ const EventSheet = ({ events, setEvents }) => {
                             <option value={1}>LIGAR</option>
                             <option value={0}>DESLIGAR</option>
                           </select>
+                        ) : a.target === "print" ? (
+                          <input 
+                            type="text" 
+                            value={a.value} 
+                            onChange={(e) => updateAction(evt.id, a.id, 'value', e.target.value)}
+                            className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-2 py-0.5 w-full focus:outline-none font-mono"
+                            placeholder='"Sua mensagem"'
+                          />
+                        ) : a.target === "sleep" ? (
+                          <div className="flex items-center gap-1">
+                            <input 
+                              type="number" 
+                              step="0.1"
+                              min="0"
+                              value={a.value} 
+                              onChange={(e) => updateAction(evt.id, a.id, 'value', parseFloat(e.target.value) || 0)}
+                              className="bg-slate-800 border border-slate-700 text-[10px] text-slate-200 rounded px-1 py-0.5 w-12 text-center focus:outline-none font-mono"
+                            />
+                            <span className="text-[8px] text-slate-500 uppercase font-mono">segundos</span>
+                          </div>
                         ) : (
                           <div className="flex items-center gap-1.5 w-full">
                             <input 
@@ -1098,7 +1158,9 @@ while True:
       .then(response => {
         setMyProjects(response.data);
         if (response.data.length > 0 && !activeProjectId) {
-          setActiveProjectId(response.data[0].id);
+          const firstId = response.data[0].id;
+          setActiveProjectId(firstId);
+          useMakerStore.getState().setActiveProjectId(firstId);
         }
       })
       .catch(error => {
@@ -1311,7 +1373,11 @@ while True:
               <span className="text-slate-500 uppercase font-black text-[9px] tracking-widest">Projeto:</span>
               <select 
                 value={activeProjectId || ''} 
-                onChange={(e) => setActiveProjectId(parseInt(e.target.value))}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value);
+                  setActiveProjectId(val);
+                  useMakerStore.getState().setActiveProjectId(val);
+                }}
                 className="bg-transparent text-slate-200 border-none outline-none focus:ring-0 cursor-pointer font-bold uppercase tracking-wide"
               >
                 {myProjects.map(proj => (
@@ -1397,7 +1463,7 @@ while True:
           
           {showArena && (
             <div className="w-1/2 h-full z-10 border-l border-slate-800 bg-slate-950">
-              <PhysicsArena />
+              <PhysicsArena nodes={nodes} />
             </div>
           )}
         </div>
