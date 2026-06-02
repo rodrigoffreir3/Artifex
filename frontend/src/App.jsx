@@ -154,10 +154,256 @@ const NodeIcon = ({ iconName }) => {
 const MakerNode = ({ data }) => {
   const isHigh = data.isHigh || false;
   const pwmValue = data.pwmValue || 0;
+  const burned = data.burned || false;
+  const label = data.label ? data.label.toUpperCase() : '';
 
+  const isArduino = label.includes("ARDUINO") || label.includes("UNO");
+  const isLED = label.includes("LED");
+  const isSensor = label.includes("HC-SR04") || label.includes("ULTRASSÔNICO") || label.includes("SENSOR");
+  const isServo = label.includes("SERVO") || label.includes("SG90");
+  const isMotor = label.includes("MOTOR DC") || label.includes("MOTOR");
+
+  const commonGlowStyle = "!w-2 !h-2 !bg-emerald-400 !border !border-emerald-600 !shadow-[0_0_6px_#10b981] opacity-0 group-hover:opacity-100 hover:!scale-125 transition-all z-20 pointer-events-auto";
+  const sourceGlowStyle = "!w-2 !h-2 !bg-emerald-500 !border !border-emerald-700 !shadow-[0_0_6px_#10b981] opacity-0 group-hover:opacity-100 hover:!scale-125 transition-all z-20 pointer-events-auto";
+
+  // 1. Caso ARDUINO UNO
+  if (isArduino) {
+    const topPins = [
+      { id: "D13", left: "26%" },
+      { id: "D12", left: "31%" },
+      { id: "D11", left: "36%" },
+      { id: "D10", left: "41%" },
+      { id: "D9", left: "46%" },
+      { id: "D8", left: "51%" },
+      { id: "D7", left: "58%" },
+      { id: "D6", left: "63%" },
+      { id: "D5", left: "68%" },
+      { id: "D4", left: "73%" },
+      { id: "D3", left: "78%" },
+      { id: "D2", left: "83%" },
+      { id: "D1", left: "88%" },
+      { id: "D0", left: "93%" }
+    ];
+    const bottomPins = [
+      { id: "3.3V", left: "30%" },
+      { id: "5V", left: "35%" },
+      { id: "GND1", left: "40%" },
+      { id: "GND2", left: "45%" },
+      { id: "Vin", left: "50%" },
+      { id: "A0", left: "60%" },
+      { id: "A1", left: "65%" },
+      { id: "A2", left: "70%" },
+      { id: "A3", left: "75%" },
+      { id: "A4", left: "80%" },
+      { id: "A5", left: "85%" }
+    ];
+
+    return (
+      <div className="relative group cursor-pointer flex justify-center items-center">
+        {/* Pinos Digitais (Topo) */}
+        {topPins.map(pin => (
+          <Handle
+            key={pin.id}
+            id={pin.id}
+            type="source"
+            position={Position.Top}
+            style={{ left: pin.left, top: '22%' }}
+            className={sourceGlowStyle}
+            title={`Pino Digital ${pin.id}`}
+          />
+        ))}
+
+        {/* Pinos de Energia e Analógicos (Base) */}
+        {bottomPins.map(pin => (
+          <Handle
+            key={pin.id}
+            id={pin.id}
+            type="source"
+            position={Position.Bottom}
+            style={{ left: pin.left, bottom: '26%' }}
+            className={sourceGlowStyle}
+            title={`Pino ${pin.id}`}
+          />
+        ))}
+
+        <HardwareRenderer 
+          label={data.label} 
+          isHigh={isHigh} 
+          pwmValue={pwmValue} 
+          imageUrl={data.imageUrl}
+        />
+
+        <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none border border-slate-700 z-30">
+          {data.label}
+        </div>
+      </div>
+    );
+  }
+
+  // 2. Caso LED
+  if (isLED) {
+    return (
+      <div className={`relative group cursor-pointer flex justify-center items-center ${burned ? 'brightness-50 grayscale shadow-[0_0_20px_#ef4444] border-2 border-red-500 rounded-2xl animate-pulse' : ''}`}>
+        <Handle
+          id="anode"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '42%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="Anodo (+)"
+        />
+        <Handle
+          id="cathode"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '58%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="Catodo (-)"
+        />
+        
+        <HardwareRenderer 
+          label={data.label} 
+          isHigh={isHigh} 
+          pwmValue={pwmValue} 
+          imageUrl={data.imageUrl}
+        />
+
+        {burned && (
+          <div className="absolute inset-0 flex items-center justify-center text-3xl animate-bounce z-40 select-none pointer-events-none">
+            💥💨
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // 3. Caso SENSOR HC-SR04
+  if (isSensor) {
+    return (
+      <div className={`relative group cursor-pointer flex justify-center items-center ${burned ? 'brightness-50 grayscale shadow-[0_0_20px_#ef4444] border-2 border-red-500 rounded-2xl animate-pulse' : ''}`}>
+        <Handle
+          id="VCC"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '32%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="VCC"
+        />
+        <Handle
+          id="TRIG"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '44%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="TRIG"
+        />
+        <Handle
+          id="ECHO"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '56%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="ECHO"
+        />
+        <Handle
+          id="GND"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '68%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="GND"
+        />
+
+        <HardwareRenderer 
+          label={data.label} 
+          isHigh={isHigh} 
+          pwmValue={pwmValue} 
+          imageUrl={data.imageUrl}
+          onSliderChange={data.onSliderChange}
+        />
+
+        {burned && (
+          <div className="absolute inset-0 flex items-center justify-center text-3xl animate-bounce z-40 select-none pointer-events-none">
+            💥💨
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // 4. Caso SERVO SG90
+  if (isServo) {
+    return (
+      <div className="relative group cursor-pointer flex justify-center items-center">
+        <Handle
+          id="PWM"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '35%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="Sinal PWM"
+        />
+        <Handle
+          id="VCC"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '50%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="VCC (5V)"
+        />
+        <Handle
+          id="GND"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '65%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="GND"
+        />
+
+        <HardwareRenderer 
+          label={data.label} 
+          isHigh={isHigh} 
+          pwmValue={pwmValue} 
+          imageUrl={data.imageUrl}
+        />
+      </div>
+    );
+  }
+
+  // 5. Caso MOTOR DC
+  if (isMotor) {
+    return (
+      <div className="relative group cursor-pointer flex justify-center items-center">
+        <Handle
+          id="M+"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '40%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="Pino Positivo (+)"
+        />
+        <Handle
+          id="M-"
+          type="target"
+          position={Position.Bottom}
+          style={{ left: '60%', bottom: '4%' }}
+          className={commonGlowStyle}
+          title="Pino Negativo (-)"
+        />
+
+        <HardwareRenderer 
+          label={data.label} 
+          isHigh={isHigh} 
+          pwmValue={pwmValue} 
+          imageUrl={data.imageUrl}
+        />
+      </div>
+    );
+  }
+
+  // 6. Caso Genérico (Fallback)
   return (
     <div className="relative group cursor-pointer flex justify-center items-center">
-      {/* Target Pin (Input): Invisível por padrão, acende em verde neon no hover do nó */}
       <Handle 
         type="target" 
         position={Position.Top} 
@@ -175,7 +421,6 @@ const MakerNode = ({ data }) => {
         {data.label}
       </div>
 
-      {/* Source Pin (Output): Invisível por padrão, acende em verde neon no hover do nó */}
       <Handle 
         type="source" 
         position={Position.Bottom} 
@@ -592,6 +837,72 @@ const EventSheet = ({ events, setEvents }) => {
   );
 };
 
+// --- MOTOR DE VALIDAÇÃO ELÉTRICA (BURNING & SHORT-CIRCUITS) ---
+const checkElectricalFaults = (nodes, edges, setNodes, setLogs, isSimulating, setIsSimulating, socketRef) => {
+  let hasShortCircuit = false;
+  let burnedNodeIds = new Set();
+  let logMsgs = [];
+
+  edges.forEach(edge => {
+    // 1. Curto-Circuito: Ligação direta entre energia e terra
+    const isPower = edge.sourceHandle === "5V" || edge.sourceHandle === "3.3V";
+    const isGnd = edge.targetHandle === "GND1" || edge.targetHandle === "GND2" || edge.targetHandle === "GND" || edge.targetHandle === "cathode";
+    
+    // Curto no microcontrolador (VCC direto no GND do próprio Arduino)
+    if (isPower && (edge.targetHandle === "GND1" || edge.targetHandle === "GND2") && edge.source === edge.target) {
+      hasShortCircuit = true;
+      logMsgs.push("💥 [CURTO-CIRCUITO]: Conexão direta detectada entre VCC e GND na placa! Simulação suspensa para proteção física.");
+    }
+
+    // 2. LED Queimado por Sobretensão (Conexão direta de 5V ao Anodo do LED)
+    if (edge.sourceHandle === "5V" && edge.targetHandle === "anode") {
+      burnedNodeIds.add(edge.target);
+      logMsgs.push("💥 [SOBRETENSÃO]: LED Vermelho queimou por excesso de corrente! Conectar o pino 5V diretamente ao Anodo sem um Resistor limitador queima a peça.");
+    }
+
+    // 3. Polarização Inversa no Sensor HC-SR04
+    const isArduinoGnd = edge.sourceHandle === "GND1" || edge.sourceHandle === "GND2";
+    if (isArduinoGnd && edge.targetHandle === "VCC") {
+      burnedNodeIds.add(edge.target);
+      logMsgs.push("💥 [POLARIDADE INVERSA]: O Sensor HC-SR04 foi danificado! Ligar o terminal GND da placa na entrada VCC do sensor queima a peça.");
+    }
+  });
+
+  if (logMsgs.length > 0) {
+    // Remove mensagens duplicadas nos logs
+    setLogs(prev => {
+      const uniqueNew = logMsgs.filter(msg => !prev.includes(msg));
+      return [...prev, ...uniqueNew];
+    });
+  }
+
+  if (burnedNodeIds.size > 0 || hasShortCircuit) {
+    // Marca os nós correspondentes como danificados (burned: true)
+    setNodes(nds => nds.map(node => {
+      if (burnedNodeIds.has(node.id)) {
+        return { ...node, data: { ...node.data, burned: true } };
+      }
+      return node;
+    }));
+
+    // Se estiver simulando e houver curto, para a simulação na hora!
+    if (hasShortCircuit && isSimulating) {
+      setIsSimulating(false);
+      if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+        socketRef.current.send(JSON.stringify({ project_id: 1, type: "simulation_stop", payload: "" }));
+      }
+    }
+  } else {
+    // Se não houver mais erros nem queimas, limpa o estado burned dos nós
+    setNodes(nds => nds.map(node => {
+      if (node.data.burned) {
+        return { ...node, data: { ...node.data, burned: false } };
+      }
+      return node;
+    }));
+  }
+};
+
 const MakerStudio = () => {
   const reactFlowWrapper = useRef(null);
   const socketRef = useRef(null);
@@ -783,9 +1094,28 @@ while True:
   }, [setNodes, setEdges]);
 
   const onConnect = useCallback(
-    (params) => setEdges((eds) => addEdge({ ...params, animated: true, style: { stroke: '#10b981', strokeWidth: 3 } }, eds)),
+    (params) => {
+      let wireColor = '#10b981'; // Padrão Verde (Sinal)
+      if (params.sourceHandle === '5V' || params.sourceHandle === '3.3V') {
+        wireColor = '#ef4444'; // Vermelho (VCC)
+      } else if (params.sourceHandle?.startsWith('GND')) {
+        wireColor = '#0f172a'; // Preto/Azul escuro (GND)
+      }
+
+      setEdges((eds) => addEdge({ 
+        ...params, 
+        type: 'smoothstep', // 🔥 Fiação ortogonal 90 graus
+        animated: true, 
+        style: { stroke: wireColor, strokeWidth: 3 } 
+      }, eds));
+    },
     [setEdges]
   );
+
+  // Monitora conexões elétricas e valida curtos/sobretensões em tempo real
+  useEffect(() => {
+    checkElectricalFaults(nodes, edges, setNodes, setLogs, isSimulating, setIsSimulating, socketRef);
+  }, [edges]);
 
   const onDrop = useCallback((event) => {
     event.preventDefault();
@@ -830,6 +1160,23 @@ while True:
   const handleSimulate = async () => {
     if (nodes.length === 0) {
       setLogs(prev => [...prev, "[AVISO]: A bancada está vazia. Adicione componentes antes de simular."]);
+      return;
+    }
+
+    // Validação de pane elétrica preventiva antes de inicializar o subprocesso Python
+    const hasPowerFaults = edges.some(edge => 
+      (edge.sourceHandle === "5V" || edge.sourceHandle === "3.3V") && 
+      (edge.targetHandle === "GND1" || edge.targetHandle === "GND2") && 
+      edge.source === edge.target
+    );
+    const hasBurnedComponents = nodes.some(node => node.data?.burned === true);
+
+    if (hasPowerFaults) {
+      setLogs(prev => [...prev, "❌ [BLOQUEIO DE SEGURANÇA]: Não é possível simular. Há um CURTO-CIRCUITO ativo na bancada! Remova a fiação direta entre VCC e GND."]);
+      return;
+    }
+    if (hasBurnedComponents) {
+      setLogs(prev => [...prev, "❌ [BLOQUEIO DE SEGURANÇA]: Não é possível simular. Existem componentes danificados/queimados na bancada! Remova as peças avariadas e substitua por novas."]);
       return;
     }
 
