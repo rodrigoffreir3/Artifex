@@ -36,3 +36,6 @@ services:
       - .env
     environment:
       - AST_GUARD_PATH=/app/brain/ast_guard.py
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp:/tmp

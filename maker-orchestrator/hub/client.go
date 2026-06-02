@@ -394,8 +394,21 @@ func (c *Client) readPump() {
 			}
 			tmpFile.Close()
 
-			// Nota: use "python" no Windows, "python3" no Linux/Mac e na VPS
-			cmd := exec.Command("python3", "-u", tmpFile.Name())
+			// Nota: Roda no Docker com limites estritos (SPEC-005-A)
+			cmd := exec.Command("docker", "run",
+				"--rm",
+				"--network=none",
+				"--memory=64m",
+				"--cpus=0.5",
+				"--pids-limit=32",
+				"--read-only",
+				"--tmpfs=/tmp:size=10m",
+				"--user=65534:65534",
+				"-i",
+				"-v", fmt.Sprintf("%s:/app/code.py:ro", tmpFile.Name()),
+				"maker-sandbox:latest",
+				"python3", "-u", "/app/code.py",
+			)
 			cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
 
 			stdout, _ := cmd.StdoutPipe()
@@ -406,7 +419,7 @@ func (c *Client) readPump() {
 			c.ActiveStdin = stdin
 
 			if err := cmd.Start(); err != nil {
-				sendMsg("stderr", "Falha ao iniciar o motor de simulação.")
+				sendMsg("stderr", "Falha ao iniciar o motor de simulação segura (Docker).")
 				os.Remove(tmpFile.Name())
 				c.ActiveCmd = nil
 				c.ActiveStdin = nil

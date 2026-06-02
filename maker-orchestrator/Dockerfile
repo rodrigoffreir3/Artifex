@@ -17,8 +17,8 @@ FROM alpine:3.19
 
 WORKDIR /app
 
-# Instala Python 3 (necessário para executar o AST Guard e simulações do usuário)
-RUN apk add --no-cache python3
+# Instala Python 3 e Docker CLI (necessário para executar o AST Guard e simular via Docker)
+RUN apk add --no-cache python3 docker-cli
 
 # Copia o binário compilado
 COPY --from=builder /app/maker-orchestrator .

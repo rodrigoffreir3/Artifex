@@ -15,7 +15,20 @@ import 'reactflow/dist/style.css';
 import { Cpu, Zap, Activity, Server, Play, Code2, Save, Terminal, Square, Trash2 } from 'lucide-react';
 import Editor from '@monaco-editor/react';
 import { useMakerStore } from './store/useMakerStore';
+import { useWebSocket } from './hooks/useWebSocket';
 import PhysicsArena from './components/PhysicsArena';
+import AuthModal from './components/AuthModal';
+
+// Configura o interceptor global do Axios para incluir o JWT em todas as requisições (SPEC-006)
+axios.interceptors.request.use((config) => {
+  const token = localStorage.getItem('maker_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+}, (error) => {
+  return Promise.reject(error);
+});
 
 // --- RENDERIZADOR DE HARDWARE PREMIUM ---
 // 🔥 ALTERAÇÃO 1: pwmValue adicionado como prop (padrão 0)
@@ -927,6 +940,12 @@ while True:
   const [isSimulating, setIsSimulating] = useState(false);
   const [showArena, setShowArena] = useState(false);
   const [selectedSensorNode, setSelectedSensorNode] = useState(null);
+
+  // Estados de Autenticação e Multi-Tenant (SPEC-006)
+  const [token, setToken] = useState(localStorage.getItem('maker_token') || null);
+  const [usernameState, setUsernameState] = useState(localStorage.getItem('maker_username') || '');
+  const [myProjects, setMyProjects] = useState([]);
+  const [activeProjectId, setActiveProjectId] = useState(null);
   
   // Abas de Código / Eventos dinâmicos estilo Construct 3 (Fase Tática III)
   const [activeRightTab, setActiveRightTab] = useState("events"); // "events" ou "code"
@@ -972,110 +991,129 @@ while True:
     logEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [logs]);
 
-  useEffect(() => {
-    socketRef.current = new WebSocket(`ws://${window.location.hostname}:8080/ws/lab`);
-    setSocket(socketRef.current);
-    
-    socketRef.current.onopen = () => setLogs(prev => [...prev, "[SISTEMA]: Conectado ao Orquestrador Go."]);
+  const onWsMessage = useCallback((event) => {
+    try {
+      const data = JSON.parse(event.data);
 
-    socketRef.current.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
+      if (data.status === "finished") {
+        setIsSimulating(false);
+        return;
+      }
 
-        if (data.status === "finished") {
-          setIsSimulating(false);
-          return;
-        }
+      // =====================================================
+      // 🔥 ALTERAÇÃO 4: Handler gpio_update reescrito
+      //
+      // Protocolo de Sinais Universal — novos formatos:
+      //   [GPIO_ACTION]: PIN {pin}_D_{0|1}
+      //   [PWM_ACTION]:  PIN {pin} -> ANALOG {value}
+      //   [PWM_ACTION]:  PIN {pin}_PWM_{value}_{duty}
+      //
+      // Os dois tipos são roteados separadamente para que
+      // o React possa animar de formas distintas:
+      //   - GPIO_ACTION → liga/desliga (isHigh boolean)
+      //   - PWM_ACTION  → brilho/intensidade (pwmValue 0–255)
+      // =====================================================
+      if (data.status === "gpio_update") {
+        const msg = data.message;
 
-        // =====================================================
-        // 🔥 ALTERAÇÃO 4: Handler gpio_update reescrito
-        //
-        // Protocolo de Sinais Universal — novos formatos:
-        //   [GPIO_ACTION]: PIN {pin}_D_{0|1}
-        //   [PWM_ACTION]:  PIN {pin} -> ANALOG {value}
-        //   [PWM_ACTION]:  PIN {pin}_PWM_{value}_{duty}
-        //
-        // Os dois tipos são roteados separadamente para que
-        // o React possa animar de formas distintas:
-        //   - GPIO_ACTION → liga/desliga (isHigh boolean)
-        //   - PWM_ACTION  → brilho/intensidade (pwmValue 0–255)
-        // =====================================================
-        if (data.status === "gpio_update") {
-          const msg = data.message;
+        if (msg.startsWith("[GPIO_ACTION]:")) {
+          // Formato: [GPIO_ACTION]: PIN 13_D_1
+          const match = msg.match(/PIN (\d+)_D_([01])/);
+          if (match) {
+            const pin = parseInt(match[1]);
+            const isHigh = match[2] === "1";
 
-          if (msg.startsWith("[GPIO_ACTION]:")) {
-            // Formato: [GPIO_ACTION]: PIN 13_D_1
-            const match = msg.match(/PIN (\d+)_D_([01])/);
-            if (match) {
-              const pin = parseInt(match[1]);
-              const isHigh = match[2] === "1";
+            // Integrando Motores Diff-Drive com Zustand quando usados via porta digital (0 ou 255 máx)
+            if (pin === 9) useMakerStore.getState().updateMotorState('left', isHigh ? 255 : 0);
+            if (pin === 10) useMakerStore.getState().updateMotorState('right', isHigh ? 255 : 0);
 
-              // Integrando Motores Diff-Drive com Zustand quando usados via porta digital (0 ou 255 máx)
-              if (pin === 9) useMakerStore.getState().updateMotorState('left', isHigh ? 255 : 0);
-              if (pin === 10) useMakerStore.getState().updateMotorState('right', isHigh ? 255 : 0);
-
-              setNodes((nds) => nds.map((node) => {
-                const label = node.data.label ? node.data.label.toUpperCase() : '';
-                if (label.includes("LED") || (pin === 15 && label.includes("SERVO"))) {
-                  return { ...node, data: { ...node.data, isHigh } };
-                }
-                return node;
-              }));
-            }
-
-          } else if (msg.startsWith("[PWM_ACTION]:")) {
-            // Formato A: [PWM_ACTION]: PIN 9 -> ANALOG 128
-            // Formato B: [PWM_ACTION]: PIN 9_PWM_128_50
-            const analogMatch = msg.match(/PIN (\d+) -> ANALOG ([\d.]+)/);
-            const pwmMatch = msg.match(/PIN (\d+)_PWM_(\d+)_(\d+)/);
-
-            let pin, pwmValue;
-            if (analogMatch) {
-              pin = parseInt(analogMatch[1]);
-              pwmValue = parseFloat(analogMatch[2]);
-            } else if (pwmMatch) {
-              pin = parseInt(pwmMatch[1]);
-              pwmValue = parseInt(pwmMatch[2]);
-            }
-
-            // Integrando Motores Diff-Drive com Zustand (Pinos 9 e 10)
-            if (pin === 9) useMakerStore.getState().updateMotorState('left', pwmValue);
-            if (pin === 10) useMakerStore.getState().updateMotorState('right', pwmValue);
-
-            if (pin !== undefined) {
-              setNodes((nds) => nds.map((node) => {
-                const label = node.data.label ? node.data.label.toUpperCase() : '';
-                // LED com PWM: brilho proporcional ao valor (0–255)
-                if (label.includes("LED")) {
-                  return { ...node, data: { ...node.data, pwmValue, isHigh: pwmValue > 0 } };
-                }
-                return node;
-              }));
-            }
+            setNodes((nds) => nds.map((node) => {
+              const label = node.data.label ? node.data.label.toUpperCase() : '';
+              if (label.includes("LED") || (pin === 15 && label.includes("SERVO"))) {
+                return { ...node, data: { ...node.data, isHigh } };
+              }
+              return node;
+            }));
           }
 
-          return;
+        } else if (msg.startsWith("[PWM_ACTION]:")) {
+          // Formato A: [PWM_ACTION]: PIN 9 -> ANALOG 128
+          // Formato B: [PWM_ACTION]: PIN 9_PWM_128_50
+          const analogMatch = msg.match(/PIN (\d+) -> ANALOG ([\d.]+)/);
+          const pwmMatch = msg.match(/PIN (\d+)_PWM_(\d+)_(\d+)/);
+
+          let pin, pwmValue;
+          if (analogMatch) {
+            pin = parseInt(analogMatch[1]);
+            pwmValue = parseFloat(analogMatch[2]);
+          } else if (pwmMatch) {
+            pin = parseInt(pwmMatch[1]);
+            pwmValue = parseInt(pwmMatch[2]);
+          }
+
+          // Integrando Motores Diff-Drive com Zustand (Pinos 9 e 10)
+          if (pin === 9) useMakerStore.getState().updateMotorState('left', pwmValue);
+          if (pin === 10) useMakerStore.getState().updateMotorState('right', pwmValue);
+
+          if (pin !== undefined) {
+            setNodes((nds) => nds.map((node) => {
+              const label = node.data.label ? node.data.label.toUpperCase() : '';
+              // LED com PWM: brilho proporcional ao valor (0–255)
+              if (label.includes("LED")) {
+                return { ...node, data: { ...node.data, pwmValue, isHigh: pwmValue > 0 } };
+              }
+              return node;
+            }));
+          }
         }
 
-        let prefix = "";
-        if (data.status === "stdout") prefix = "[HW]: ";
-        else if (data.status === "stderr") prefix = "[ERRO]: ";
-        else if (data.status === "system") prefix = "[GO]: ";
-
-        if (data.message && data.message.trim() !== "") {
-          setLogs(prev => [...prev, `${prefix}${data.message}`]);
-        }
-      } catch (e) {
-        console.error(e);
+        return;
       }
-    };
 
-    socketRef.current.onclose = () => setLogs(prev => [...prev, "[SISTEMA]: Conexão com o Orquestrador encerrada."]);
-    return () => { if (socketRef.current) socketRef.current.close(); };
+      let prefix = "";
+      if (data.status === "stdout") prefix = "[HW]: ";
+      else if (data.status === "stderr") prefix = "[ERRO]: ";
+      else if (data.status === "system") prefix = "[GO]: ";
+
+      if (data.message && data.message.trim() !== "") {
+        setLogs(prev => [...prev, `${prefix}${data.message}`]);
+      }
+    } catch (e) {
+      console.error(e);
+    }
   }, [setNodes]);
 
+  const wsUrl = `ws://${window.location.hostname}:8080/ws/lab`;
+  socketRef.current = useWebSocket(wsUrl, onWsMessage).current;
+
   useEffect(() => {
-    axios.get(`http://${window.location.hostname}:5000/project/1`)
+    setSocket(socketRef.current);
+  }, [socketRef.current, setSocket]);
+
+  // Carrega a lista de projetos do usuário autenticado (SPEC-006)
+  useEffect(() => {
+    if (!token) return;
+
+    axios.get(`http://${window.location.hostname}:5000/projects/mine`)
+      .then(response => {
+        setMyProjects(response.data);
+        if (response.data.length > 0 && !activeProjectId) {
+          setActiveProjectId(response.data[0].id);
+        }
+      })
+      .catch(error => {
+        console.error("Erro ao carregar lista de projetos:", error);
+        if (error.response?.status === 401) {
+          handleLogout();
+        }
+      });
+  }, [token, activeProjectId]);
+
+  // Carrega o projeto ativo selecionado (SPEC-006)
+  useEffect(() => {
+    if (!token || !activeProjectId) return;
+
+    axios.get(`http://${window.location.hostname}:5000/project/${activeProjectId}`)
       .then(response => {
         const data = response.data;
         if (data.circuit_data?.nodes) {
@@ -1086,12 +1124,30 @@ while True:
           }));
           setNodes(cleanedNodes);
           setEdges(data.circuit_data.edges || []);
+        } else {
+          setNodes([]);
+          setEdges([]);
         }
         if (data.code_content) setCode(data.code_content);
-        setLogs(prev => [...prev, "[SISTEMA]: Projeto carregado com sucesso."]);
+        setLogs(prev => [...prev, `[SISTEMA]: Projeto ID ${activeProjectId} carregado com sucesso.`]);
       })
-      .catch(error => { console.error(error); });
-  }, [setNodes, setEdges]);
+      .catch(error => { 
+        console.error("Erro ao carregar projeto ativo:", error); 
+        setLogs(prev => [...prev, `[ERRO]: Falha ao carregar o projeto: ${error.response?.data?.message || error.message}`]);
+      });
+  }, [token, activeProjectId, setNodes, setEdges]);
+
+  const handleLogout = () => {
+    localStorage.removeItem('maker_token');
+    localStorage.removeItem('maker_username');
+    setToken(null);
+    setUsernameState('');
+    setMyProjects([]);
+    setActiveProjectId(null);
+    setNodes([]);
+    setEdges([]);
+    setLogs(["[SISTEMA]: Sessão encerrada."]);
+  };
 
   const onConnect = useCallback(
     (params) => {
@@ -1140,8 +1196,9 @@ while True:
   }, [reactFlowInstance, setNodes]);
 
   const handleSave = async () => {
+    if (!activeProjectId) return;
     try {
-      await axios.post(`http://${window.location.hostname}:5000/save`, { project_id: 1, nodes, edges, code });
+      await axios.post(`http://${window.location.hostname}:5000/save`, { project_id: activeProjectId, nodes, edges, code });
       setLogs(prev => [...prev, "[SISTEMA]: 💾 Projeto salvo no SQLite com sucesso!"]);
     } catch (error) {
       setLogs(prev => [...prev, "[ERRO]: Falha ao salvar o projeto."]);
@@ -1158,6 +1215,7 @@ while True:
   };
 
   const handleSimulate = async () => {
+    if (!activeProjectId) return;
     if (nodes.length === 0) {
       setLogs(prev => [...prev, "[AVISO]: A bancada está vazia. Adicione componentes antes de simular."]);
       return;
@@ -1186,12 +1244,12 @@ while True:
     setLogs(prev => [...prev, "-----------------------------------", "[SISTEMA]: Iniciando rotina de simulação..."]);
     try {
       const response = await axios.post(`http://${window.location.hostname}:5000/simulate`, {
-        project_id: 1,
+        project_id: activeProjectId,
         command: `Simulação de ${nodes.length} peças`
       });
       setLogs(prev => [...prev, `[CÉREBRO PYTHON]: ✅ Física Aprovada. Nível Lógico: ${response.data.logic_level}`]);
       if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-        socketRef.current.send(JSON.stringify({ project_id: 1, type: "simulation_start", payload: code }));
+        socketRef.current.send(JSON.stringify({ project_id: activeProjectId, type: "simulation_start", payload: code }));
       } else {
         setLogs(prev => [...prev, "[ERRO]: WebSocket fechado."]);
         setIsSimulating(false);
@@ -1203,8 +1261,9 @@ while True:
   };
 
   const handleStop = () => {
+    if (!activeProjectId) return;
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({ project_id: 1, type: "simulation_stop", payload: "" }));
+      socketRef.current.send(JSON.stringify({ project_id: activeProjectId, type: "simulation_stop", payload: "" }));
     }
   };
 
@@ -1212,7 +1271,7 @@ while True:
     const label = node.data.label ? node.data.label.toUpperCase() : '';
     if (label.includes("SENSOR") || label.includes("HC-SR04")) {
       setSelectedSensorNode(node);
-    } else if (isSimulating) {
+    } else if (isSimulating && activeProjectId) {
       const now = Date.now();
       if (now - lastClickRef.current < 100) return;
       lastClickRef.current = now;
@@ -1221,13 +1280,13 @@ while True:
 
       if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
         socketRef.current.send(JSON.stringify({
-          project_id: 1,
+          project_id: activeProjectId,
           type: "gpio_input",
           payload: `PIN_14_D_${pin14StateRef.current}`
         }));
       }
     }
-  }, [isSimulating]);
+  }, [isSimulating, activeProjectId]);
 
   const onPaneClick = useCallback(() => { 
     setSelectedSensorNode(null);
@@ -1235,13 +1294,51 @@ while True:
 
   return (
     <div className="flex flex-col h-screen bg-slate-950 font-sans select-none text-slate-200">
-      <header className="h-16 border-b border-slate-800 bg-slate-900 flex justify-between items-center px-6 z-20 shrink-0 uppercase">
-        <h1 className="text-xl font-black text-white flex items-center gap-2 tracking-tighter">
-          MAKER<span className="text-emerald-500">LAB</span>
-          <span className="px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded font-bold tracking-widest uppercase">Studio Premium</span>
-        </h1>
+      {!token && (
+        <AuthModal onAuthSuccess={(t, u) => { setToken(t); setUsernameState(u); }} />
+      )}
 
-        <div className="flex gap-4">
+      <header className="h-16 border-b border-slate-800 bg-slate-900 flex justify-between items-center px-6 z-20 shrink-0 uppercase">
+        <div className="flex items-center gap-6">
+          <h1 className="text-xl font-black text-white flex items-center gap-2 tracking-tighter">
+            MAKER<span className="text-emerald-500">LAB</span>
+            <span className="px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded font-bold tracking-widest uppercase">Studio Premium</span>
+          </h1>
+
+          {/* Seletor de Projetos Multi-Tenant (SPEC-006) */}
+          {token && myProjects.length > 0 && (
+            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 font-mono text-xs">
+              <span className="text-slate-500 uppercase font-black text-[9px] tracking-widest">Projeto:</span>
+              <select 
+                value={activeProjectId || ''} 
+                onChange={(e) => setActiveProjectId(parseInt(e.target.value))}
+                className="bg-transparent text-slate-200 border-none outline-none focus:ring-0 cursor-pointer font-bold uppercase tracking-wide"
+              >
+                {myProjects.map(proj => (
+                  <option key={proj.id} value={proj.id} className="bg-slate-900 text-slate-200">
+                    {proj.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        <div className="flex gap-4 items-center">
+          {token && (
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400 bg-slate-800/60 border border-slate-700/40 rounded px-2.5 py-1">
+                👤 {usernameState}
+              </span>
+              <button 
+                onClick={handleLogout}
+                className="text-[10px] font-black uppercase text-red-400 hover:text-red-300 bg-red-950/20 border border-red-500/10 hover:border-red-500/30 px-3 py-1.5 rounded transition-all active:scale-95 shrink-0"
+              >
+                Sair
+              </button>
+            </div>
+          )}
+
           <button onClick={handleClear} disabled={isSimulating} className="bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 border border-slate-700 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 uppercase">
             <Trash2 size={16} /> Limpar
           </button>

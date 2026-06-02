@@ -8,12 +8,14 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     password = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(255), unique=True, nullable=False)
     projects = db.relationship('Project', backref='author', lazy=True)
 
     # Construtor explícito para o VS Code parar de chorar
-    def __init__(self, username, password):
+    def __init__(self, username, password, email):
         self.username = username
         self.password = password
+        self.email = email
 
 class Project(db.Model):
     __tablename__ = 'projects'
