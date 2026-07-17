@@ -9,3 +9,8 @@ export const validateSensorValue = (value, min = 2.0, max = 400.0) => {
   
   return Number(numParams.toFixed(1));
 };
+
+export const validateDigitalValue = (value) => {
+  return value === 1 ? 1 : 0;
+};
+

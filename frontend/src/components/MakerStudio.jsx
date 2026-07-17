@@ -1,0 +1,535 @@
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import axios from 'axios';
+import ReactFlow, {
+  Background,
+  Controls,
+  MiniMap,
+  addEdge,
+  useNodesState,
+  useEdgesState,
+} from 'reactflow';
+import 'reactflow/dist/style.css';
+import Editor from '@monaco-editor/react';
+
+import Sidebar from './Sidebar';
+import Toolbar from './Toolbar';
+import Terminal from './Terminal';
+import EventSheet from './EventSheet';
+import MakerNode from './MakerNode';
+import TabBar from './workspace/TabBar';
+import WorkspacePanel from './workspace/WorkspacePanel';
+import SensorControlPanel from './SensorControlPanel';
+import LDRPanel from './LDRPanel';
+import DHT11Panel from './DHT11Panel';
+import PIRPanel from './PIRPanel';
+import PhysicsArena from './PhysicsArena';
+import Arena3D from './Arena3D';
+
+import { useMakerStore } from '../store/useMakerStore';
+import { usePyodide } from '../hooks/usePyodide';
+import { transpileEventsToPython } from '../utils/eventCodegen';
+import { checkElectricalFaults } from '../utils/electricalUtils';
+
+const initialNodeTypes = { maker: MakerNode };
+
+export const MakerStudio = ({ token, username, onLogout }) => {
+  const reactFlowWrapper = useRef(null);
+  const socketRef = useRef(null);
+  const logEndRef = useRef(null);
+  const [nodes, setNodes, onNodesChange] = useNodesState([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const [reactFlowInstance, setReactFlowInstance] = useState(null);
+
+  const defaultCode = `# Maker Lab Studio
+import RPi.GPIO as GPIO
+import time
+
+PINO_MOTOR_ESQ = 9
+PINO_MOTOR_DIR = 10
+
+print("Robô Online (PWM 0-255)...")
+while True:
+    time.sleep(0.1)`;
+
+  const [code, setCode] = useState(defaultCode);
+  const [logs, setLogs] = useState(["[SISTEMA]: Inicializando Ambiente Maker Lab..."]);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [selectedSensorNode, setSelectedSensorNode] = useState(null);
+
+  const [myProjects, setMyProjects] = useState([]);
+  const activeProjectId = useMakerStore(s => s.activeProjectId);
+  const setActiveProjectId = useMakerStore(s => s.setActiveProjectId);
+  
+  const [events, setEvents] = useState([
+    {
+      id: "evt_1",
+      conditions: [
+        { id: "c1", target: "sensor", type: "less", value: 60.0 }
+      ],
+      actions: [
+        { id: "a1", target: "motor_left", value: 0 },
+        { id: "a2", target: "motor_right", value: 0 },
+        { id: "a3", target: "led", value: 1 }
+      ]
+    },
+    {
+      id: "evt_2",
+      conditions: [
+        { id: "c2", target: "sensor", type: "greater_or_equal", value: 60.0 }
+      ],
+      actions: [
+        { id: "a4", target: "motor_left", value: 180 },
+        { id: "a5", target: "motor_right", value: 180 },
+        { id: "a6", target: "led", value: 0 }
+      ]
+    }
+  ]);
+
+  // Tabbed workspace states
+  const [openTabs, setOpenTabs] = useState([
+    { id: 'bancada', label: 'Bancada', icon: 'LayoutGrid', closable: false },
+  ]);
+  const [activeTab, setActiveTab] = useState('bancada');
+
+  const TAB_CATALOG = {
+    bancada:  { label: 'Bancada',          icon: 'LayoutGrid', closable: false },
+    arena2d:  { label: 'Arena 2D',         icon: 'Activity',   closable: true },
+    arena3d:  { label: 'Arena 3D',         icon: 'Box',        closable: true },
+    events:   { label: 'Folha de Eventos', icon: 'Zap',        closable: true },
+    code:     { label: 'Editor',           icon: 'Code2',      closable: true },
+  };
+
+  const openTab = useCallback((id) => {
+    setOpenTabs(tabs => tabs.some(t => t.id === id) ? tabs : [...tabs, { id, ...TAB_CATALOG[id] }]);
+    setActiveTab(id);
+  }, []);
+
+  const closeTab = useCallback((id) => {
+    setOpenTabs(tabs => tabs.filter(t => t.id !== id));
+    setActiveTab(curr => curr === id ? 'bancada' : curr);
+  }, []);
+
+  const [isCodeLinked, setIsCodeLinked] = useState(true);
+
+  // Transpilador automático Reativo em tempo real
+  useEffect(() => {
+    if (isCodeLinked) {
+      const py = transpileEventsToPython(events);
+      setCode(py);
+    }
+  }, [events, isCodeLinked]);
+
+  const lastClickRef = useRef(0);
+  const pin14StateRef = useRef(0);
+
+  const nodeTypes = useMemo(() => initialNodeTypes, []);
+  const setSocket = useMakerStore(s => s.setSocket);
+  const sendAnalogSignal = useMakerStore(s => s.sendAnalogSignal);
+  const sendDigitalSignal = useMakerStore(s => s.sendDigitalSignal);
+
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [logs]);
+
+  const pinStateRef = useRef({});
+
+  const handlePyodideResult = useCallback(({ output, actions, isRealtime }) => {
+    if (output && output.length > 0) {
+      setLogs(prev => [...prev, ...output.map(line => `[HW]: ${line}`)]);
+    }
+
+    if (actions && actions.length > 0) {
+      actions.forEach(action => {
+        const { type, pin, value } = action;
+
+        if (type === 'D') {
+          const isHigh = value === 1;
+          if (pin === 9) useMakerStore.getState().updateMotorState('left', isHigh ? 255 : 0);
+          if (pin === 10) useMakerStore.getState().updateMotorState('right', isHigh ? 255 : 0);
+
+          setNodes((nds) => nds.map((node) => {
+            const label = node.data.label ? node.data.label.toUpperCase() : '';
+            if (label.includes("LED") || (pin === 15 && label.includes("SERVO"))) {
+              return { ...node, data: { ...node.data, isHigh } };
+            }
+            return node;
+          }));
+        } else if (type === 'A' || type === 'PWM') {
+          const pwmValue = value;
+          if (pin === 9) useMakerStore.getState().updateMotorState('left', pwmValue);
+          if (pin === 10) useMakerStore.getState().updateMotorState('right', pwmValue);
+
+          setNodes((nds) => nds.map((node) => {
+            const label = node.data.label ? node.data.label.toUpperCase() : '';
+            if (label.includes("LED")) {
+              return { ...node, data: { ...node.data, pwmValue, isHigh: pwmValue > 0 } };
+            }
+            return node;
+          }));
+        }
+      });
+    }
+
+    if (!isRealtime) {
+      setIsSimulating(false);
+      setLogs(prev => [...prev, "[SISTEMA]: Simulação finalizada."]);
+    }
+  }, [setNodes]);
+
+  const handlePyodideError = useCallback((message) => {
+    setLogs(prev => [...prev, `🔴 ERRO: ${message}`]);
+    setIsSimulating(false);
+  }, []);
+
+  const pyodide = usePyodide(handlePyodideResult, handlePyodideError);
+
+  useEffect(() => {
+    if (pyodide.status === 'loading') {
+      setLogs(prev => [...prev, "[SISTEMA]: ⟳ Carregando ambiente Python (Pyodide WASM)... (primeira vez pode levar alguns segundos)"]);
+    } else if (pyodide.status === 'ready') {
+      setLogs(prev => [...prev, "[SISTEMA]: ✅ Ambiente Python (Pyodide WASM) pronto!"]);
+    }
+  }, [pyodide.status]);
+
+  const localSendAnalogSignal = useCallback((pin, value) => {
+    pinStateRef.current[pin] = value;
+    pyodide.injectSignal(pin, value);
+    sendAnalogSignal(pin, value);
+  }, [pyodide, sendAnalogSignal]);
+
+  const localSendDigitalSignal = useCallback((pin, value) => {
+    pinStateRef.current[pin] = value;
+    pyodide.injectSignal(pin, value);
+    sendDigitalSignal(pin, value);
+  }, [pyodide, sendDigitalSignal]);
+
+  // Carrega a lista de projetos do usuário autenticado (SPEC-006)
+  useEffect(() => {
+    if (!token) return;
+
+    axios.get(`http://${window.location.hostname}:5000/projects/mine`)
+      .then(response => {
+        setMyProjects(response.data);
+        if (response.data.length > 0 && !activeProjectId) {
+          const firstId = response.data[0].id;
+          setActiveProjectId(firstId);
+        }
+      })
+      .catch(error => {
+        console.error("Erro ao carregar lista de projetos:", error);
+        if (error.response?.status === 401) {
+          onLogout();
+        }
+      });
+  }, [token, activeProjectId, onLogout, setActiveProjectId]);
+
+  // Carrega o projeto ativo selecionado (SPEC-006)
+  useEffect(() => {
+    if (!token || !activeProjectId) return;
+
+    axios.get(`http://${window.location.hostname}:5000/project/${activeProjectId}`)
+      .then(response => {
+        const data = response.data;
+        if (data.circuit_data?.nodes) {
+          const cleanedNodes = data.circuit_data.nodes.map(n => ({
+            ...n,
+            type: 'maker',
+            style: {}
+          }));
+          setNodes(cleanedNodes);
+          setEdges(data.circuit_data.edges || []);
+        } else {
+          setNodes([]);
+          setEdges([]);
+        }
+        if (data.code_content) setCode(data.code_content);
+        setLogs(prev => [...prev, `[SISTEMA]: Projeto ID ${activeProjectId} carregado com sucesso.`]);
+      })
+      .catch(error => { 
+        console.error("Erro ao carregar projeto ativo:", error); 
+        setLogs(prev => [...prev, `[ERRO]: Falha ao carregar o projeto: ${error.response?.data?.message || error.message}`]);
+      });
+  }, [token, activeProjectId, setNodes, setEdges]);
+
+  const onConnect = useCallback(
+    (params) => {
+      let wireColor = '#10b981';
+      if (params.sourceHandle === '5V' || params.sourceHandle === '3.3V') {
+        wireColor = '#ef4444';
+      } else if (params.sourceHandle?.startsWith('GND')) {
+        wireColor = '#0f172a';
+      }
+
+      setEdges((eds) => addEdge({ 
+        ...params, 
+        type: 'smoothstep',
+        animated: true, 
+        style: { stroke: wireColor, strokeWidth: 3 } 
+      }, eds));
+    },
+    [setEdges]
+  );
+
+  // Monitora conexões elétricas e valida curtos/sobretensões em tempo real
+  useEffect(() => {
+    checkElectricalFaults(nodes, edges, setNodes, setLogs, isSimulating, setIsSimulating, socketRef, activeProjectId);
+  }, [edges, activeProjectId]);
+
+  const onDrop = useCallback((event) => {
+    event.preventDefault();
+    const reactFlowBounds = reactFlowWrapper.current.getBoundingClientRect();
+    const rawData = event.dataTransfer.getData('application/reactflow');
+    if (!rawData) return;
+
+    const { nodeType, label, icon, imageUrl, footprint } = JSON.parse(rawData);
+    const position = reactFlowInstance.screenToFlowPosition({
+      x: event.clientX - reactFlowBounds.left,
+      y: event.clientY - reactFlowBounds.top,
+    });
+
+    const newNode = {
+      id: `comp_${Date.now()}`,
+      type: nodeType,
+      position,
+      data: { label, icon, imageUrl, isHigh: false, pwmValue: 0, footprint },
+      style: {}
+    };
+    setNodes((nds) => nds.concat(newNode));
+  }, [reactFlowInstance, setNodes]);
+
+  const handleSave = async () => {
+    if (!activeProjectId) return;
+    try {
+      await axios.post(`http://${window.location.hostname}:5000/save`, { project_id: activeProjectId, nodes, edges, code });
+      setLogs(prev => [...prev, "[SISTEMA]: 💾 Projeto salvo no SQLite com sucesso!"]);
+    } catch (error) {
+      setLogs(prev => [...prev, "[ERRO]: Falha ao salvar o projeto."]);
+    }
+  };
+
+  const handleClear = () => {
+    if (window.confirm("Limpar a bancada? Isso removerá as peças não salvas da tela.")) {
+      setNodes([]);
+      setEdges([]);
+      setCode(defaultCode);
+      setLogs(["[SISTEMA]: Bancada limpa. Pronto para um novo circuito."]);
+    }
+  };
+
+  const handleSimulate = async () => {
+    if (!activeProjectId) return;
+    if (nodes.length === 0) {
+      setLogs(prev => [...prev, "[AVISO]: A bancada está vazia. Adicione componentes antes de simular."]);
+      return;
+    }
+
+    const hasPowerFaults = edges.some(edge => 
+      (edge.sourceHandle === "5V" || edge.sourceHandle === "3.3V") && 
+      (edge.targetHandle === "GND1" || edge.targetHandle === "GND2") && 
+      edge.source === edge.target
+    );
+    const hasBurnedComponents = nodes.some(node => node.data?.burned === true);
+
+    if (hasPowerFaults) {
+      setLogs(prev => [...prev, "❌ [BLOQUEIO DE SEGURANÇA]: Não é possível simular. Há um CURTO-CIRCUITO ativo na bancada! Remova a fiação direta entre VCC e GND."]);
+      return;
+    }
+    if (hasBurnedComponents) {
+      setLogs(prev => [...prev, "❌ [BLOQUEIO DE SEGURANÇA]: Não é possível simular. Existem componentes danificados/queimados na bancada! Remova as peças avariadas e substitua por novas."]);
+      return;
+    }
+
+    pin14StateRef.current = 0;
+
+    setIsSimulating(true);
+    setLogs(prev => [...prev, "-----------------------------------", "[SISTEMA]: Iniciando simulação no browser (Pyodide WASM)..."]);
+    
+    pyodide.run(code, pinStateRef.current);
+  };
+
+  const handleStop = () => {
+    pyodide.stop();
+    setIsSimulating(false);
+    setLogs(prev => [...prev, "[SISTEMA]: Simulação interrompida pelo usuário."]);
+  };
+
+  const onNodeClick = useCallback((event, node) => {
+    const label = node.data.label ? node.data.label.toUpperCase() : '';
+    if (label.includes("SENSOR") || label.includes("HC-SR04") || label.includes("LDR") || label.includes("DHT11") || label.includes("PIR")) {
+      setSelectedSensorNode(node);
+    } else if (isSimulating && activeProjectId) {
+      const now = Date.now();
+      if (now - lastClickRef.current < 100) return;
+      lastClickRef.current = now;
+
+      pin14StateRef.current = pin14StateRef.current === 0 ? 1 : 0;
+      localSendDigitalSignal(14, pin14StateRef.current);
+    }
+  }, [isSimulating, activeProjectId, localSendDigitalSignal]);
+
+  const onPaneClick = useCallback(() => { 
+    setSelectedSensorNode(null);
+  }, []);
+
+  return (
+    <div className="flex flex-col h-screen bg-slate-950 font-sans select-none text-slate-200">
+      <Toolbar 
+        token={token}
+        usernameState={username}
+        myProjects={myProjects}
+        isSimulating={isSimulating}
+        pyodideStatus={pyodide.status}
+        openTabs={openTabs}
+        activeTab={activeTab}
+        openTab={openTab}
+        closeTab={closeTab}
+        handleClear={handleClear}
+        handleSave={handleSave}
+        handleSimulate={handleSimulate}
+        handleStop={handleStop}
+        handleLogout={onLogout}
+      />
+
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar />
+
+        <div className="flex-1 flex flex-col h-full overflow-hidden">
+          {/* Barra de Abas */}
+          <TabBar 
+            openTabs={openTabs}
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            onCloseTab={closeTab}
+            onAddTab={openTab}
+          />
+
+          {/* Workspace Area */}
+          <div className="flex-1 relative overflow-hidden">
+            <WorkspacePanel 
+              openTabs={openTabs}
+              activeTab={activeTab}
+              bancadaContent={
+                <div className="w-full h-full relative" ref={reactFlowWrapper}>
+                  <ReactFlow
+                    nodes={nodes}
+                    edges={edges}
+                    onNodesChange={onNodesChange}
+                    onEdgesChange={onEdgesChange}
+                    onConnect={onConnect}
+                    onInit={setReactFlowInstance}
+                    onDrop={onDrop}
+                    onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
+                    nodeTypes={nodeTypes}
+                    onNodeClick={onNodeClick}
+                    onPaneClick={onPaneClick}
+                    snapToGrid={true}
+                    snapGrid={[15, 15]}
+                    fitView
+                  >
+                    <Background color="#475569" gap={20} size={2} variant="dots" className="bg-[#0f172a]" />
+                    <Controls className="bg-slate-800 border-slate-700 fill-emerald-500" />
+                    <MiniMap nodeColor="#10b981" maskColor="rgba(15, 23, 42, 0.8)" className="bg-slate-800 border border-slate-700 rounded-lg" />
+                  </ReactFlow>
+
+                  {selectedSensorNode && (() => {
+                    const label = selectedSensorNode.data.label ? selectedSensorNode.data.label.toUpperCase() : '';
+                    if (label.includes("LDR")) {
+                      return (
+                        <LDRPanel 
+                          node={selectedSensorNode}
+                          onClose={() => setSelectedSensorNode(null)}
+                          onSliderChange={(val) => sendAnalogSignal(selectedSensorNode.data.pin || 12, val)}
+                        />
+                      );
+                    }
+                    if (label.includes("DHT11")) {
+                      return (
+                        <DHT11Panel 
+                          node={selectedSensorNode}
+                          onClose={() => setSelectedSensorNode(null)}
+                          onSliderChange={(val) => sendAnalogSignal(selectedSensorNode.data.pin || 13, val)}
+                        />
+                      );
+                    }
+                    if (label.includes("PIR")) {
+                      return (
+                        <PIRPanel 
+                          node={selectedSensorNode}
+                          onClose={() => setSelectedSensorNode(null)}
+                          onToggleChange={(val) => sendDigitalSignal(selectedSensorNode.data.pin || 14, val)}
+                        />
+                      );
+                    }
+                    return (
+                      <SensorControlPanel 
+                        node={selectedSensorNode}
+                        onClose={() => setSelectedSensorNode(null)}
+                        onSliderChange={(val) => sendAnalogSignal(selectedSensorNode.data.pin || 11, val)}
+                      />
+                    );
+                  })()}
+                </div>
+              }
+              arena2dContent={
+                <div className="w-full h-full z-10 bg-slate-950">
+                  <PhysicsArena nodes={nodes} />
+                </div>
+              }
+              arena3dContent={
+                <Arena3D nodes={nodes} />
+              }
+              eventsContent={
+                <EventSheet events={events} setEvents={setEvents} />
+              }
+              codeContent={
+                <div className="w-full h-full flex flex-col relative">
+                  {isCodeLinked && activeTab === 'code' && (
+                    <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1 text-[10px] text-amber-400 font-mono font-bold uppercase tracking-wider flex justify-between items-center shrink-0">
+                      <span>Vínculo com a Folha de Eventos ativo. Qualquer alteração irá romper o vínculo.</span>
+                      <button 
+                        onClick={() => {
+                          setIsCodeLinked(false);
+                          setLogs(prev => [...prev, "[SISTEMA]: Vínculo com a Folha de Eventos desfeito manualmente."]);
+                        }}
+                        className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 px-2 py-0.5 rounded text-[8px] uppercase tracking-widest border border-amber-500/30 font-sans cursor-pointer"
+                      >
+                        Romper
+                      </button>
+                    </div>
+                  )}
+                  <Editor 
+                    height="100%" 
+                    defaultLanguage="python" 
+                    theme="vs-dark" 
+                    value={code} 
+                    onChange={(newVal) => {
+                      setCode(newVal || '');
+                      if (isCodeLinked) {
+                        setIsCodeLinked(false);
+                        setLogs(prev => [...prev, "[AVISO]: Edição manual do código. O vínculo com a Folha de Eventos foi desfeito."]);
+                      }
+                    }} 
+                    options={{ 
+                      readOnly: activeTab === 'events',
+                      minimap: { enabled: false }, 
+                      fontSize: 14, 
+                      fontFamily: "Fira Code, monospace" 
+                    }} 
+                  />
+                </div>
+              }
+            />
+          </div>
+
+          {/* Terminal de output (fixo na base) */}
+          <Terminal 
+            logs={logs}
+            isSimulating={isSimulating}
+            logEndRef={logEndRef}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
+export default MakerStudio;

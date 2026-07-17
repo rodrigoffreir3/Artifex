@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 from flask import request, g, jsonify
 
-SECRET = os.environ["JWT_SECRET"]
+SECRET = os.environ.get("JWT_SECRET") or os.environ.get("SECRET_KEY") or "super-secret"
 
 def create_token(user_id: int) -> str:
     payload = {

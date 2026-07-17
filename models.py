@@ -12,10 +12,10 @@ class User(db.Model):
     projects = db.relationship('Project', backref='author', lazy=True)
 
     # Construtor explícito para o VS Code parar de chorar
-    def __init__(self, username, password, email):
+    def __init__(self, username, password, email=None):
         self.username = username
         self.password = password
-        self.email = email
+        self.email = email or f"{username}@makerlab.local"
 
 class Project(db.Model):
     __tablename__ = 'projects'
@@ -44,11 +44,12 @@ class Component(db.Model):
     name = db.Column(db.String(100), nullable=False)
     category = db.Column(db.String(50), nullable=False)
     spec_sheet = db.Column(db.JSON) 
-    image_url = db.Column(db.String(200))
+    footprint = db.Column(db.JSON, nullable=True)
 
     # Construtor explícito
-    def __init__(self, name, category, spec_sheet, image_url=None):
+    def __init__(self, name, category, spec_sheet, image_url=None, footprint=None):
         self.name = name
         self.category = category
         self.spec_sheet = spec_sheet
         self.image_url = image_url
+        self.footprint = footprint

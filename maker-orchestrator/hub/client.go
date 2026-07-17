@@ -374,7 +374,10 @@ func (c *Client) readPump() {
 			// Executa o ast_guard.py (carregando do ambiente para compatibilidade Docker)
 			guardPath := os.Getenv("AST_GUARD_PATH")
 			if guardPath == "" {
-				log.Fatal("🚨 [SEGURANÇA]: A variável AST_GUARD_PATH não está configurada! O orquestrador não pode operar sem o AST Guard.")
+				fmt.Println("⚠️ [ORQUESTRADOR]: AST_GUARD_PATH não configurada. Simulação Docker indisponível.")
+				sendMsg("stderr", "Erro: Simulação Docker não configurada no servidor.")
+				sendMsg("finished", "ERRO")
+				continue
 			}
 			astCmd := exec.Command("python3", guardPath, astUserFile.Name())
 

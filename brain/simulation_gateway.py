@@ -22,6 +22,8 @@ ALLOWED_ORIGINS = os.environ.get(
 ).split(",")
 CORS(app, origins=ALLOWED_ORIGINS)
 
+from sqlalchemy.pool import NullPool
+
 db_uri = os.getenv("DATABASE_URL")
 if not db_uri:
     DB_PATH = os.path.join(BASE_DIR, 'instance', 'hardware.db')
@@ -33,6 +35,12 @@ elif db_uri.startswith("sqlite:///"):
 
 app.config['SQLALCHEMY_DATABASE_URI'] = db_uri
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+if db_uri and ":6543" in db_uri:
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+        "poolclass": NullPool,
+        "connect_args": {"prepare_threshold": None},
+    }
 
 db.init_app(app)
 
