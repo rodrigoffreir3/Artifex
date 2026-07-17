@@ -1,8 +1,6 @@
 package hub
 
 import (
-	"bufio"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,8 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -357,131 +353,11 @@ func (c *Client) readPump() {
 				continue
 			}
 
-			// --- FASE 3: AST-BASED SECURITY GUARD ---
-			// Escreve o código cru do usuário em um arquivo temporário para validação de sintaxe e segurança AST
-			astUserFile, err := os.CreateTemp("", "user_code_*.py")
-			if err != nil {
-				sendMsg("stderr", "Erro interno: falha ao preparar validação de segurança AST.")
-				continue
-			}
-			if _, err := astUserFile.Write([]byte(msgData.Payload)); err != nil {
-				sendMsg("stderr", "Erro interno: falha ao salvar validação de segurança AST.")
-				os.Remove(astUserFile.Name())
-				continue
-			}
-			astUserFile.Close()
-
-			// Executa o ast_guard.py (carregando do ambiente para compatibilidade Docker)
-			guardPath := os.Getenv("AST_GUARD_PATH")
-			if guardPath == "" {
-				fmt.Println("⚠️ [ORQUESTRADOR]: AST_GUARD_PATH não configurada. Simulação Docker indisponível.")
-				sendMsg("stderr", "Erro: Simulação Docker não configurada no servidor.")
-				sendMsg("finished", "ERRO")
-				continue
-			}
-			astCmd := exec.Command("python3", guardPath, astUserFile.Name())
-
-			astOutputBytes, astErr := astCmd.CombinedOutput()
-			os.Remove(astUserFile.Name())
-
-			if astErr != nil {
-				astMsg := strings.TrimSpace(string(astOutputBytes))
-				fmt.Printf("🚨 [SEGURANÇA - AST]: Código bloqueado: %s\n", astMsg)
-				sendMsg("stderr", astMsg)
-				sendMsg("finished", "BLOQUEADO_PELO_SANDBOX")
-				continue
-			}
-
-
-			// Injeta o mock antes do código do usuário
-			fullCode := matrixMock + "\n" + msgData.Payload
-
-			tmpFile, err := os.CreateTemp("", "maker_script_*.py")
-			if err != nil {
-				sendMsg("stderr", "Erro interno: falha ao criar ambiente de simulação.")
-				continue
-			}
-
-			if _, err := tmpFile.Write([]byte(fullCode)); err != nil {
-				sendMsg("stderr", "Erro interno: falha ao gravar o script.")
-				os.Remove(tmpFile.Name())
-				continue
-			}
-			tmpFile.Close()
-
-			// Nota: Roda no Docker com limites estritos (SPEC-005-A) e timeout rígido de 30 segundos
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			// Guardamos a função cancel na goroutine de limpeza abaixo para evitar leak
-			cmd := exec.CommandContext(ctx, "docker", "run",
-				"--rm",
-				"--network=none",
-				"--memory=64m",
-				"--cpus=0.5",
-				"--pids-limit=32",
-				"--read-only",
-				"--tmpfs=/tmp:size=10m",
-				"--user=65534:65534",
-				"-i",
-				"-v", fmt.Sprintf("%s:/app/code.py:ro", tmpFile.Name()),
-				"maker-sandbox:latest",
-				"python3", "-u", "/app/code.py",
-			)
-			cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
-
-			stdout, _ := cmd.StdoutPipe()
-			stderr, _ := cmd.StderrPipe()
-			stdin, _ := cmd.StdinPipe()
-
-			c.ActiveCmd = cmd
-			c.ActiveStdin = stdin
-
-			if err := cmd.Start(); err != nil {
-				sendMsg("stderr", "Falha ao iniciar o motor de simulação segura (Docker).")
-				os.Remove(tmpFile.Name())
-				c.ActiveCmd = nil
-				c.ActiveStdin = nil
-				continue
-			}
-
-			// Lê stdout e stderr em goroutines separadas.
-			// [GPIO_ACTION] → evento digital de saída do componente
-			// [PWM_ACTION]  → evento PWM/contínuo (brilho, velocidade)
-			// Demais linhas → console do usuário (stdout/stderr)
-			readPipe := func(pipe io.ReadCloser, isError bool) {
-				scanner := bufio.NewScanner(pipe)
-				for scanner.Scan() {
-					line := scanner.Text()
-					fmt.Printf("[PYTHON]: %s\n", line)
-
-					if strings.HasPrefix(line, "[GPIO_ACTION]:") || strings.HasPrefix(line, "[PWM_ACTION]:") {
-						sendMsg("gpio_update", line)
-					} else {
-						status := "stdout"
-						if isError {
-							status = "stderr"
-						}
-						sendMsg(status, line)
-					}
-				}
-			}
-
-			var wg sync.WaitGroup
-			wg.Add(2)
-
-			go func() { defer wg.Done(); readPipe(stdout, false) }()
-			go func() { defer wg.Done(); readPipe(stderr, true) }()
-
-			// Goroutine de limpeza: aguarda pipes fecharem, limpa estado e arquivo temporário
-			go func() {
-				defer cancel()
-				wg.Wait()
-				cmd.Wait()
-				os.Remove(tmpFile.Name())
-				c.ActiveCmd = nil
-				c.ActiveStdin = nil
-				fmt.Println("✅ [GO]: Processo Python finalizado e ambiente limpo.")
-				sendMsg("finished", "EXECUÇÃO_CONCLUÍDA")
-			}()
+			// Simulação via Docker foi descontinuada em favor do Pyodide (SPEC-012, ADR-002).
+			// Path preservado apenas como referência histórica em commissioning/ — não ativo aqui.
+			sendMsg("stderr", "Simulação via servidor foi descontinuada. Use o Estúdio (Pyodide) no navegador.")
+			sendMsg("finished", "DESCONTINUADO")
+			continue
 		}
 	}
 }

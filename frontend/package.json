@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "prebuild": "cp ../commissioning/ast_guard.py public/ast_guard.py",
+    "predev": "cp ../commissioning/ast_guard.py public/ast_guard.py",
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
