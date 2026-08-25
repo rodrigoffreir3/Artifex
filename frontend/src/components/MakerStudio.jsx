@@ -32,6 +32,14 @@ import { checkElectricalFaults } from '../utils/electricalUtils';
 
 const initialNodeTypes = { maker: MakerNode };
 
+const TAB_CATALOG = {
+  bancada:  { label: 'Bancada',          icon: 'LayoutGrid', closable: false },
+  arena2d:  { label: 'Arena 2D',         icon: 'Activity',   closable: true },
+  arena3d:  { label: 'Arena 3D',         icon: 'Box',        closable: true },
+  events:   { label: 'Folha de Eventos', icon: 'Zap',        closable: true },
+  code:     { label: 'Editor',           icon: 'Code2',      closable: true },
+};
+
 export const MakerStudio = ({ token, username, onLogout }) => {
   const reactFlowWrapper = useRef(null);
   const socketRef = useRef(null);
@@ -91,14 +99,6 @@ while True:
   ]);
   const [activeTab, setActiveTab] = useState('bancada');
 
-  const TAB_CATALOG = {
-    bancada:  { label: 'Bancada',          icon: 'LayoutGrid', closable: false },
-    arena2d:  { label: 'Arena 2D',         icon: 'Activity',   closable: true },
-    arena3d:  { label: 'Arena 3D',         icon: 'Box',        closable: true },
-    events:   { label: 'Folha de Eventos', icon: 'Zap',        closable: true },
-    code:     { label: 'Editor',           icon: 'Code2',      closable: true },
-  };
-
   const openTab = useCallback((id) => {
     setOpenTabs(tabs => tabs.some(t => t.id === id) ? tabs : [...tabs, { id, ...TAB_CATALOG[id] }]);
     setActiveTab(id);
@@ -115,6 +115,7 @@ while True:
   useEffect(() => {
     if (isCodeLinked) {
       const py = transpileEventsToPython(events);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCode(py);
     }
   }, [events, isCodeLinked]);
@@ -123,7 +124,6 @@ while True:
   const pin14StateRef = useRef(0);
 
   const nodeTypes = useMemo(() => initialNodeTypes, []);
-  const setSocket = useMakerStore(s => s.setSocket);
   const sendAnalogSignal = useMakerStore(s => s.sendAnalogSignal);
   const sendDigitalSignal = useMakerStore(s => s.sendDigitalSignal);
 
@@ -185,6 +185,7 @@ while True:
 
   useEffect(() => {
     if (pyodide.status === 'loading') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLogs(prev => [...prev, "[SISTEMA]: ⟳ Carregando ambiente Python (Pyodide WASM)... (primeira vez pode levar alguns segundos)"]);
     } else if (pyodide.status === 'ready') {
       setLogs(prev => [...prev, "[SISTEMA]: ✅ Ambiente Python (Pyodide WASM) pronto!"]);
@@ -273,7 +274,7 @@ while True:
   // Monitora conexões elétricas e valida curtos/sobretensões em tempo real
   useEffect(() => {
     checkElectricalFaults(nodes, edges, setNodes, setLogs, isSimulating, setIsSimulating, socketRef, activeProjectId);
-  }, [edges, activeProjectId]);
+  }, [nodes, edges, setNodes, isSimulating, setIsSimulating, activeProjectId]);
 
   const onDrop = useCallback((event) => {
     event.preventDefault();
@@ -302,7 +303,7 @@ while True:
     try {
       await axios.post(`http://${window.location.hostname}:5000/save`, { project_id: activeProjectId, nodes, edges, code });
       setLogs(prev => [...prev, "[SISTEMA]: 💾 Projeto salvo no SQLite com sucesso!"]);
-    } catch (error) {
+    } catch {
       setLogs(prev => [...prev, "[ERRO]: Falha ao salvar o projeto."]);
     }
   };
@@ -438,7 +439,7 @@ while True:
                         <LDRPanel 
                           node={selectedSensorNode}
                           onClose={() => setSelectedSensorNode(null)}
-                          onSliderChange={(val) => sendAnalogSignal(selectedSensorNode.data.pin || 12, val)}
+                          onSliderChange={(val) => localSendAnalogSignal(selectedSensorNode.data.pin || 12, val)}
                         />
                       );
                     }
@@ -447,7 +448,7 @@ while True:
                         <DHT11Panel 
                           node={selectedSensorNode}
                           onClose={() => setSelectedSensorNode(null)}
-                          onSliderChange={(val) => sendAnalogSignal(selectedSensorNode.data.pin || 13, val)}
+                          onSliderChange={(val) => localSendAnalogSignal(selectedSensorNode.data.pin || 13, val)}
                         />
                       );
                     }
@@ -456,7 +457,7 @@ while True:
                         <PIRPanel 
                           node={selectedSensorNode}
                           onClose={() => setSelectedSensorNode(null)}
-                          onToggleChange={(val) => sendDigitalSignal(selectedSensorNode.data.pin || 14, val)}
+                          onToggleChange={(val) => localSendDigitalSignal(selectedSensorNode.data.pin || 14, val)}
                         />
                       );
                     }
@@ -464,7 +465,7 @@ while True:
                       <SensorControlPanel 
                         node={selectedSensorNode}
                         onClose={() => setSelectedSensorNode(null)}
-                        onSliderChange={(val) => sendAnalogSignal(selectedSensorNode.data.pin || 11, val)}
+                        onSliderChange={(val) => localSendAnalogSignal(selectedSensorNode.data.pin || 11, val)}
                       />
                     );
                   })()}

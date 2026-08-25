@@ -6,7 +6,6 @@ export const checkElectricalFaults = (nodes, edges, setNodes, setLogs, isSimulat
   edges.forEach(edge => {
     // 1. Curto-Circuito: Ligação direta entre energia e terra
     const isPower = edge.sourceHandle === "5V" || edge.sourceHandle === "3.3V";
-    const isGnd = edge.targetHandle === "GND1" || edge.targetHandle === "GND2" || edge.targetHandle === "GND" || edge.targetHandle === "cathode";
     
     // Curto no microcontrolador (VCC direto no GND do próprio Arduino)
     if (isPower && (edge.targetHandle === "GND1" || edge.targetHandle === "GND2") && edge.source === edge.target) {

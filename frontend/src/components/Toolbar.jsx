@@ -9,7 +9,6 @@ export const Toolbar = ({
   isSimulating,
   pyodideStatus,
   openTabs,
-  activeTab,
   openTab,
   closeTab,
   handleClear,

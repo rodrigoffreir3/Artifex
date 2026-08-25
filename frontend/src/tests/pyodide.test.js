@@ -4,7 +4,7 @@ import { usePyodide } from '../hooks/usePyodide';
 
 // Mock the global Worker class
 class MockWorker {
-  constructor(url, options) {
+  constructor() {
     MockWorker.lastInstance = this;
     this.postMessage = vi.fn();
     this.terminate = vi.fn();
@@ -23,7 +23,7 @@ const mockSetState = vi.fn((val) => {
 
 vi.mock('react', () => {
   return {
-    useState: (init) => [stateVal, mockSetState],
+    useState: () => [stateVal, mockSetState],
     useEffect: (fn) => {
       // Simulate effect run
       fn();

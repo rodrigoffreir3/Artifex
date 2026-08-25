@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
@@ -8,52 +8,40 @@ import { exportDrillTemplate } from '../utils/drillTemplateExport';
 export const Arena3D = ({ nodes = [] }) => {
   const mountRef = useRef(null);
   const [chassisFile, setChassisFile] = useState(null);
-  const [chassisMesh, setChassisMesh] = useState(null);
   const [chassisSize, setChassisSize] = useState({ width_mm: 100, height_mm: 100, depth_mm: 10 });
-  const [components3D, setComponents3D] = useState([]);
   const [selectedCompId, setSelectedCompId] = useState(null);
-  const [warnings, setWarnings] = useState([]);
 
   // Filter components that have footprints
-  const activeComponents = nodes.map(n => ({
+  const activeComponents = useMemo(() => nodes.map(n => ({
     id: n.id,
     name: n.data?.label || 'Componente',
     footprint: n.data?.footprint
-  }));
+  })), [nodes]);
 
-  const componentsWithFootprint = activeComponents.filter(c => c.footprint && c.footprint.width_mm > 0);
-  const componentsWithoutFootprint = activeComponents.filter(c => !c.footprint || c.footprint.width_mm <= 0);
+  const componentsWithFootprint = useMemo(
+    () => activeComponents.filter(c => c.footprint && c.footprint.width_mm > 0),
+    [activeComponents]
+  );
+  const componentsWithoutFootprint = useMemo(
+    () => activeComponents.filter(c => !c.footprint || c.footprint.width_mm <= 0),
+    [activeComponents]
+  );
 
-  // Generate warning logs (P-7)
-  useEffect(() => {
-    const list = componentsWithoutFootprint.map(c => `[AVISO]: Componente "${c.name}" não possui dados de footprint 3D.`);
-    setWarnings(list);
-  }, [nodes]);
+  // Generate warning logs (P-7) derived from state
+  const warnings = useMemo(
+    () => componentsWithoutFootprint.map(c => `[AVISO]: Componente "${c.name}" não possui dados de footprint 3D.`),
+    [componentsWithoutFootprint]
+  );
 
   // Keep track of positions of placed components (x, y relative to top-left of chassis)
   const [positions, setPositions] = useState({});
 
-  useEffect(() => {
-    // Initialize positions if not present
-    const newPos = { ...positions };
-    let changed = false;
-    componentsWithFootprint.forEach(c => {
-      if (!newPos[c.id]) {
-        newPos[c.id] = { x: 10, y: 10, z: 0 };
-        changed = true;
-      }
-    });
-    if (changed) {
-      setPositions(newPos);
-    }
-  }, [nodes]);
-
   // Collision status check helper
-  const getCollisionStatus = (compId) => {
+  const getCollisionStatus = useCallback((compId) => {
     const comp = componentsWithFootprint.find(c => c.id === compId);
-    if (!comp || !positions[compId]) return 'clean';
+    const pos = positions[compId] || { x: 10, y: 10, z: 0 };
+    if (!comp) return 'clean';
 
-    const pos = positions[compId];
     const fp = comp.footprint;
 
     // Component box bounds
@@ -83,8 +71,7 @@ export const Arena3D = ({ nodes = [] }) => {
     // 2. Check collision with other components
     for (const other of componentsWithFootprint) {
       if (other.id === compId) continue;
-      const otherPos = positions[other.id];
-      if (!otherPos) continue;
+      const otherPos = positions[other.id] || { x: 10, y: 10, z: 0 };
       const otherFp = other.footprint;
 
       const box2 = {
@@ -102,14 +89,15 @@ export const Arena3D = ({ nodes = [] }) => {
     }
 
     return 'clean';
-  };
+  }, [componentsWithFootprint, positions, chassisSize]);
 
   useEffect(() => {
-    if (!mountRef.current) return;
+    const container = mountRef.current;
+    if (!container) return;
 
     // --- Scene Setup ---
-    const width = mountRef.current.clientWidth;
-    const height = mountRef.current.clientHeight;
+    const width = container.clientWidth;
+    const height = container.clientHeight;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x020617); // slate-950
@@ -119,7 +107,7 @@ export const Arena3D = ({ nodes = [] }) => {
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(width, height);
-    mountRef.current.appendChild(renderer.domElement);
+    container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -243,11 +231,11 @@ export const Arena3D = ({ nodes = [] }) => {
       cancelAnimationFrame(animationFrameId);
       controls.dispose();
       renderer.dispose();
-      if (mountRef.current) {
-        mountRef.current.innerHTML = '';
+      if (container) {
+        container.innerHTML = '';
       }
     };
-  }, [chassisFile, chassisSize, componentsWithFootprint, positions]);
+  }, [chassisFile, chassisSize, componentsWithFootprint, positions, getCollisionStatus]);
 
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
