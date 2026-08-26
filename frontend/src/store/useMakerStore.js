@@ -31,7 +31,7 @@ export const useMakerStore = create((set, get) => ({
 
       socket.send(JSON.stringify(message));
     } else {
-      console.warn('[Zustand] WebSocket not connected. Payload not sent: ', `PIN_${pin}_A_${cleanValue}`);
+      console.warn('[Zustand] WebSocket não conectado. Sinal analógico descartado do socket:', pin, cleanValue);
     }
   },
 
@@ -50,7 +50,7 @@ export const useMakerStore = create((set, get) => ({
 
       socket.send(JSON.stringify(message));
     } else {
-      console.warn('[Zustand] WebSocket não conectado. Sinal descartado:', pin, cleanValue);
+      console.warn('[Zustand] WebSocket não conectado. Sinal digital descartado do socket:', pin, cleanValue);
     }
   }
 }));

@@ -49,6 +49,9 @@ _rpi.GPIO = _rpi_gpio
 _sys.modules['RPi'] = _rpi
 _sys.modules['RPi.GPIO'] = _rpi_gpio
 
+def _set_pin(pin, val):
+    _pin_state[str(pin)] = float(val)
+
 class _print:
     def __call__(self, *args, **kwargs):
         if len(_output_buffer) >= 1000:
@@ -57,7 +60,7 @@ class _print:
 
 print = _print()
 
-_MAX_SLEEP_ITER = 6000
+_orig_sleep = _time.sleep
 
 def _sleep_impl(seconds):
     import js
@@ -72,15 +75,11 @@ def _sleep_impl(seconds):
         _output_buffer.clear()
         _gpio_actions.clear()
 
-    deadline = _time.monotonic() + seconds
-    iterations = 0
+    deadline = _time.monotonic() + max(0.0, float(seconds))
     while _time.monotonic() < deadline:
         if _stop_requested:
             raise SystemExit("Simulação interrompida pelo usuário")
-        iterations += 1
-        if iterations > _MAX_SLEEP_ITER:
-            raise TimeoutError("Limite de execução excedido (60s)")
-        _time.sleep(0.01)
+        _orig_sleep(0.01)
 
 _time.sleep = _sleep_impl
 `;
@@ -134,7 +133,7 @@ self.onmessage = async (e) => {
       
       const pinDict = {};
       Object.entries(payload.pinState || {}).forEach(([k, v]) => {
-        pinDict[k] = v;
+        pinDict[String(k)] = Number(v) || 0;
       });
 
       pyodide.globals.set('_pin_state', pyodide.toPy(pinDict));
@@ -164,9 +163,18 @@ self.onmessage = async (e) => {
 
   if (type === 'inject_signal') {
     if (pyodide) {
-      const pinState = pyodide.globals.get('_pin_state');
-      if (pinState) {
-        pinState.set(String(payload.pin), payload.value);
+      try {
+        const setPinFn = pyodide.globals.get('_set_pin');
+        if (setPinFn) {
+          setPinFn(payload.pin, payload.value);
+        }
+      } catch {
+        // Fallback direto via Python
+        try {
+          pyodide.runPython(`if '_pin_state' in globals(): _pin_state['${payload.pin}'] = float(${payload.value})`);
+        } catch {
+          // Ignore
+        }
       }
     }
   }

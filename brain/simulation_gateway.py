@@ -121,7 +121,14 @@ def auth_login():
 def get_components():
     try:
         components = db.session.query(Component).all()
-        catalogo = [{"id": c.id, "name": c.name, "category": c.category, "spec_sheet": c.spec_sheet, "image_url": c.image_url} for c in components]
+        catalogo = [{
+            "id": c.id, 
+            "name": c.name, 
+            "category": c.category, 
+            "spec_sheet": c.spec_sheet, 
+            "image_url": c.image_url,
+            "footprint": c.footprint
+        } for c in components]
         return jsonify(catalogo)
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500

@@ -72,23 +72,25 @@ while True:
     {
       id: "evt_1",
       conditions: [
-        { id: "c1", target: "sensor", type: "less", value: 60.0 }
+        { id: "c1", type: "analog", pin: 11, op: "<", value: 50.0 }
       ],
       actions: [
-        { id: "a1", target: "motor_left", value: 0 },
-        { id: "a2", target: "motor_right", value: 0 },
-        { id: "a3", target: "led", value: 1 }
+        { id: "a1", type: "analog-write", pin: 9, value: 0 },
+        { id: "a2", type: "analog-write", pin: 10, value: 0 },
+        { id: "a3", type: "digital-write", pin: 13, value: 1 },
+        { id: "a4", type: "print", value: '"⚠️ Obstaculo detectado! Motores parados | LED Ligado"' }
       ]
     },
     {
       id: "evt_2",
       conditions: [
-        { id: "c2", target: "sensor", type: "greater_or_equal", value: 60.0 }
+        { id: "c2", type: "analog", pin: 11, op: ">=", value: 50.0 }
       ],
       actions: [
-        { id: "a4", target: "motor_left", value: 180 },
-        { id: "a5", target: "motor_right", value: 180 },
-        { id: "a6", target: "led", value: 0 }
+        { id: "a5", type: "analog-write", pin: 9, value: 180 },
+        { id: "a6", type: "analog-write", pin: 10, value: 180 },
+        { id: "a7", type: "digital-write", pin: 13, value: 0 },
+        { id: "a8", type: "print", value: '"🚀 Pista livre! Motores em 180 PWM | LED Desligado"' }
       ]
     }
   ]);
