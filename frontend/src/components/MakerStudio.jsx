@@ -34,10 +34,10 @@ const NODE_TYPES = { maker: MakerNode };
 
 const TAB_CATALOG = {
   bancada:  { label: 'Bancada',          icon: 'LayoutGrid', closable: false },
+  events:   { label: 'Folha de Eventos', icon: 'Zap',        closable: true },
+  code:     { label: 'Editor Monaco',    icon: 'Code2',      closable: true },
   arena2d:  { label: 'Arena 2D',         icon: 'Activity',   closable: true },
   arena3d:  { label: 'Arena 3D',         icon: 'Box',        closable: true },
-  events:   { label: 'Folha de Eventos', icon: 'Zap',        closable: true },
-  code:     { label: 'Editor',           icon: 'Code2',      closable: true },
 };
 
 export const MakerStudio = ({ token, username, onLogout }) => {
@@ -93,9 +93,13 @@ while True:
     }
   ]);
 
-  // Tabbed workspace states
+  // Tabbed workspace states com todas as 5 abas abertas por padrão
   const [openTabs, setOpenTabs] = useState([
     { id: 'bancada', label: 'Bancada', icon: 'LayoutGrid', closable: false },
+    { id: 'events', label: 'Folha de Eventos', icon: 'Zap', closable: true },
+    { id: 'code', label: 'Editor Monaco', icon: 'Code2', closable: true },
+    { id: 'arena2d', label: 'Arena 2D', icon: 'Activity', closable: true },
+    { id: 'arena3d', label: 'Arena 3D', icon: 'Box', closable: true },
   ]);
   const [activeTab, setActiveTab] = useState('bancada');
 
@@ -378,10 +382,8 @@ while True:
         myProjects={myProjects}
         isSimulating={isSimulating}
         pyodideStatus={pyodide.status}
-        openTabs={openTabs}
         activeTab={activeTab}
         openTab={openTab}
-        closeTab={closeTab}
         handleClear={handleClear}
         handleSave={handleSave}
         handleSimulate={handleSimulate}
