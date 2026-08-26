@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import api from '../services/api';
 import ReactFlow, {
   Background,
@@ -30,7 +30,7 @@ import { usePyodide } from '../hooks/usePyodide';
 import { transpileEventsToPython } from '../utils/eventCodegen';
 import { checkElectricalFaults } from '../utils/electricalUtils';
 
-const initialNodeTypes = { maker: MakerNode };
+const NODE_TYPES = { maker: MakerNode };
 
 const TAB_CATALOG = {
   bancada:  { label: 'Bancada',          icon: 'LayoutGrid', closable: false },
@@ -123,7 +123,6 @@ while True:
   const lastClickRef = useRef(0);
   const pin14StateRef = useRef(0);
 
-  const nodeTypes = useMemo(() => initialNodeTypes, []);
   const sendAnalogSignal = useMakerStore(s => s.sendAnalogSignal);
   const sendDigitalSignal = useMakerStore(s => s.sendDigitalSignal);
 
@@ -211,15 +210,17 @@ while True:
     api.get('/projects/mine')
       .then(response => {
         setMyProjects(response.data);
-        if (response.data.length > 0 && !activeProjectId) {
-          const firstId = response.data[0].id;
-          setActiveProjectId(firstId);
+        if (response.data.length > 0) {
+          const currentActive = useMakerStore.getState().activeProjectId;
+          if (!currentActive) {
+            setActiveProjectId(response.data[0].id);
+          }
         }
       })
       .catch(error => {
         console.error("Erro ao carregar lista de projetos:", error);
       });
-  }, [token, activeProjectId, onLogout, setActiveProjectId]);
+  }, [token, setActiveProjectId]);
 
   // Carrega o projeto ativo selecionado (SPEC-006)
   useEffect(() => {
@@ -271,7 +272,7 @@ while True:
   // Monitora conexões elétricas e valida curtos/sobretensões em tempo real
   useEffect(() => {
     checkElectricalFaults(nodes, edges, setNodes, setLogs, isSimulating, setIsSimulating, socketRef, activeProjectId);
-  }, [nodes, edges, setNodes, isSimulating, setIsSimulating, activeProjectId]);
+  }, [nodes, edges, isSimulating, activeProjectId, setNodes]);
 
   const onDrop = useCallback((event) => {
     event.preventDefault();
@@ -417,7 +418,7 @@ while True:
                     onInit={setReactFlowInstance}
                     onDrop={onDrop}
                     onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-                    nodeTypes={nodeTypes}
+                    nodeTypes={NODE_TYPES}
                     onNodeClick={onNodeClick}
                     onPaneClick={onPaneClick}
                     snapToGrid={true}

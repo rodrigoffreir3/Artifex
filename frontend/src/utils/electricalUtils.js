@@ -36,13 +36,19 @@ export const checkElectricalFaults = (nodes, edges, setNodes, setLogs, isSimulat
   }
 
   if (burnedNodeIds.size > 0 || hasShortCircuit) {
-    // Marca os nós correspondentes como danificados (burned: true)
-    setNodes(nds => nds.map(node => {
-      if (burnedNodeIds.has(node.id)) {
-        return { ...node, data: { ...node.data, burned: true } };
-      }
-      return node;
-    }));
+    // Marca os nós correspondentes como danificados (burned: true) somente se houver alteração real
+    setNodes(nds => {
+      let changed = false;
+      const updated = nds.map(node => {
+        const shouldBeBurned = burnedNodeIds.has(node.id);
+        if (node.data?.burned !== shouldBeBurned) {
+          changed = true;
+          return { ...node, data: { ...node.data, burned: shouldBeBurned } };
+        }
+        return node;
+      });
+      return changed ? updated : nds;
+    });
 
     // Se estiver simulando e houver curto, para a simulação na hora!
     if (hasShortCircuit && isSimulating) {
@@ -53,12 +59,16 @@ export const checkElectricalFaults = (nodes, edges, setNodes, setLogs, isSimulat
       }
     }
   } else {
-    // Se não houver mais erros nem queimas, limpa o estado burned dos nós
-    setNodes(nds => nds.map(node => {
-      if (node.data.burned) {
-        return { ...node, data: { ...node.data, burned: false } };
-      }
-      return node;
-    }));
+    // Se não houver mais erros nem queimas, limpa o estado burned somente se algum nó estiver queimado
+    setNodes(nds => {
+      const hasBurnedNode = nds.some(n => n.data?.burned);
+      if (!hasBurnedNode) return nds;
+      return nds.map(node => {
+        if (node.data?.burned) {
+          return { ...node, data: { ...node.data, burned: false } };
+        }
+        return node;
+      });
+    });
   }
 };
