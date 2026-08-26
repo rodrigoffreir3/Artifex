@@ -61,13 +61,14 @@ _MAX_SLEEP_ITER = 6000
 
 def _sleep_impl(seconds):
     import js
+    from pyodide.ffi import to_js
     # Envia atualizações em tempo real para a UI principal se houver logs ou ações
     if len(_output_buffer) > 0 or len(_gpio_actions) > 0:
-        js.postMessage(js.Object.fromEntries([
-            ('type', 'realtime_update'),
-            ('output', js.to_js(_output_buffer)),
-            ('actions', js.to_js(_gpio_actions))
-        ]))
+        js.postMessage(to_js({
+            'type': 'realtime_update',
+            'output': list(_output_buffer),
+            'actions': list(_gpio_actions)
+        }))
         _output_buffer.clear()
         _gpio_actions.clear()
 
