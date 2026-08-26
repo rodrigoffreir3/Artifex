@@ -4,14 +4,15 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 from flask import request, g, jsonify
 
-SECRET = os.environ.get("JWT_SECRET") or os.environ.get("SECRET_KEY") or "super-secret"
+def get_secret():
+    return os.environ.get("JWT_SECRET") or os.environ.get("SECRET_KEY") or "super-secret"
 
 def create_token(user_id: int) -> str:
     payload = {
-        "sub": user_id,
+        "sub": str(user_id),
         "exp": datetime.now(timezone.utc) + timedelta(hours=24)
     }
-    return jwt.encode(payload, SECRET, algorithm="HS256")
+    return jwt.encode(payload, get_secret(), algorithm="HS256")
 
 def require_auth(f):
     @wraps(f)
@@ -21,9 +22,9 @@ def require_auth(f):
             return jsonify({"error": "unauthorized"}), 401
         try:
             token = auth[7:]
-            payload = jwt.decode(token, SECRET, algorithms=["HS256"])
-            g.user_id = payload["sub"]
-        except jwt.PyJWTError:
+            payload = jwt.decode(token, get_secret(), algorithms=["HS256"])
+            g.user_id = int(payload["sub"])
+        except (jwt.PyJWTError, ValueError, KeyError):
             return jsonify({"error": "invalid token"}), 401
         return f(*args, **kwargs)
     return decorated
