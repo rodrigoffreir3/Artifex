@@ -483,7 +483,7 @@ while True:
                 <EventSheet events={events} setEvents={setEvents} />
               }
               codeContent={
-                <div className="w-full h-full flex flex-col relative">
+                <div className="w-full h-full flex flex-col relative select-text">
                   {isCodeLinked && activeTab === 'code' && (
                     <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1 text-[10px] text-amber-400 font-mono font-bold uppercase tracking-wider flex justify-between items-center shrink-0">
                       <span>Vínculo com a Folha de Eventos ativo. Qualquer alteração irá romper o vínculo.</span>
@@ -514,7 +514,11 @@ while True:
                       readOnly: activeTab === 'events',
                       minimap: { enabled: false }, 
                       fontSize: 14, 
-                      fontFamily: "Fira Code, monospace" 
+                      fontFamily: "Fira Code, monospace",
+                      contextmenu: true,
+                      copyWithSyntaxHighlighting: true,
+                      selectOnLineNumbers: true,
+                      automaticLayout: true,
                     }} 
                   />
                 </div>

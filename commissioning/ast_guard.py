@@ -79,7 +79,9 @@ def validate_code(code_str):
         return False, "; ".join(validator.errors)
     return True, "Código limpo."
 
-if __name__ == '__main__':
+if '_code_to_validate' in globals():
+    is_safe, message = validate_code(_code_to_validate)
+elif __name__ == '__main__':
     if len(sys.argv) < 2:
         print("Erro: Nenhum arquivo especificado para validação.")
         sys.exit(1)

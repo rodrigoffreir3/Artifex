@@ -10,13 +10,13 @@ export const Terminal = ({ logs, isSimulating, logEndRef }) => {
         </div>
         {isSimulating && <span className="text-emerald-500 animate-pulse">Running...</span>}
       </div>
-      <div className="flex-1 p-3 overflow-y-auto font-mono text-xs text-slate-300 space-y-1">
+      <div className="flex-1 p-3 overflow-y-auto font-mono text-xs text-slate-300 space-y-1 select-text">
         {logs.map((logStr, index) => (
-          <div key={index} className="wrap-break-word">
-            <span className="text-slate-500 mr-2">
+          <div key={index} className="wrap-break-word select-text">
+            <span className="text-slate-500 mr-2 select-text">
               {new Date().toLocaleTimeString('pt-BR', { hour12: false })}
             </span>
-            <span className={`whitespace-pre-wrap ${logStr.includes('ERRO') || logStr.includes('🔴') ? 'text-red-400' : logStr.includes('🟢') || logStr.includes('✅') ? 'text-emerald-400' : logStr.includes('HW') ? 'text-blue-300' : 'text-slate-300'}`}>
+            <span className={`whitespace-pre-wrap select-text ${logStr.includes('ERRO') || logStr.includes('🔴') ? 'text-red-400' : logStr.includes('🟢') || logStr.includes('✅') ? 'text-emerald-400' : logStr.includes('HW') ? 'text-blue-300' : 'text-slate-300'}`}>
               {logStr}
             </span>
           </div>

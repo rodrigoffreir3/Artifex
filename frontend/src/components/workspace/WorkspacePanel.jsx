@@ -24,7 +24,7 @@ export const WorkspacePanel = ({
         return (
           <div 
             key={tab.id} 
-            className={isVisible ? 'absolute inset-0 w-full h-full' : 'hidden'}
+            className={isVisible ? 'absolute inset-0 w-full h-full z-10' : 'absolute inset-0 w-full h-full invisible pointer-events-none z-0'}
           >
             {content}
           </div>
