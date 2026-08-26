@@ -11,6 +11,8 @@ async function init() {
 function buildSandboxedCode(userCode) {
   const prefix = `
 import time as _time
+import sys as _sys
+import types as _types
 
 def analogRead(pin):
     return float(_pin_state.get(str(pin), 0))
@@ -28,7 +30,7 @@ def pwmWrite(pin, value, duty=50):
     _gpio_actions.append({'type': 'PWM', 'pin': int(pin), 'value': float(value), 'duty': float(duty)})
 
 class _GPIO:
-    BCM = 11; OUT = 0; IN = 1; HIGH = 1; LOW = 0
+    BCM = 11; BOARD = 10; OUT = 0; IN = 1; HIGH = 1; LOW = 0
     def setmode(self, *a): pass
     def setup(self, *a): pass
     def setwarnings(self, *a): pass
@@ -37,6 +39,15 @@ class _GPIO:
     def cleanup(self, *a): pass
 
 GPIO = _GPIO()
+
+# Registra RPi e RPi.GPIO em sys.modules para compatibilidade com 'import RPi.GPIO as GPIO'
+_rpi = _types.ModuleType('RPi')
+_rpi_gpio = _types.ModuleType('RPi.GPIO')
+for _attr in ['BCM', 'BOARD', 'OUT', 'IN', 'HIGH', 'LOW', 'setmode', 'setup', 'setwarnings', 'output', 'input', 'cleanup']:
+    setattr(_rpi_gpio, _attr, getattr(GPIO, _attr))
+_rpi.GPIO = _rpi_gpio
+_sys.modules['RPi'] = _rpi
+_sys.modules['RPi.GPIO'] = _rpi_gpio
 
 class _print:
     def __call__(self, *args, **kwargs):
