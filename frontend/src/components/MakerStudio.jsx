@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import ReactFlow, {
   Background,
   Controls,
@@ -208,7 +208,7 @@ while True:
   useEffect(() => {
     if (!token) return;
 
-    axios.get(`http://${window.location.hostname}:5000/projects/mine`)
+    api.get('/projects/mine')
       .then(response => {
         setMyProjects(response.data);
         if (response.data.length > 0 && !activeProjectId) {
@@ -218,9 +218,6 @@ while True:
       })
       .catch(error => {
         console.error("Erro ao carregar lista de projetos:", error);
-        if (error.response?.status === 401) {
-          onLogout();
-        }
       });
   }, [token, activeProjectId, onLogout, setActiveProjectId]);
 
@@ -228,7 +225,7 @@ while True:
   useEffect(() => {
     if (!token || !activeProjectId) return;
 
-    axios.get(`http://${window.location.hostname}:5000/project/${activeProjectId}`)
+    api.get(`/project/${activeProjectId}`)
       .then(response => {
         const data = response.data;
         if (data.circuit_data?.nodes) {
@@ -301,7 +298,7 @@ while True:
   const handleSave = async () => {
     if (!activeProjectId) return;
     try {
-      await axios.post(`http://${window.location.hostname}:5000/save`, { project_id: activeProjectId, nodes, edges, code });
+      await api.post('/save', { project_id: activeProjectId, nodes, edges, code });
       setLogs(prev => [...prev, "[SISTEMA]: 💾 Projeto salvo no SQLite com sucesso!"]);
     } catch {
       setLogs(prev => [...prev, "[ERRO]: Falha ao salvar o projeto."]);

@@ -1,34 +1,32 @@
-import React, { useState } from 'react';
-import axios from 'axios';
+import React, { useState, useEffect } from 'react';
 import { ReactFlowProvider } from 'reactflow';
 import AuthModal from './components/AuthModal';
 import MakerStudio from './components/MakerStudio';
 
-// Configura o interceptor global do Axios para incluir o JWT em todas as requisições (SPEC-006)
-axios.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem('maker_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-}, (error) => {
-  return Promise.reject(error);
-});
-
 export default function App() {
-  const [token, setToken] = useState(sessionStorage.getItem('maker_token') || null);
-  const [username, setUsername] = useState(sessionStorage.getItem('maker_username') || '');
+  const [token, setToken] = useState(localStorage.getItem('maker_token') || null);
+  const [username, setUsername] = useState(localStorage.getItem('maker_username') || '');
+
+  useEffect(() => {
+    const handleAuthLogout = () => {
+      setToken(null);
+      setUsername('');
+    };
+
+    window.addEventListener('maker_auth_logout', handleAuthLogout);
+    return () => window.removeEventListener('maker_auth_logout', handleAuthLogout);
+  }, []);
 
   const handleAuthSuccess = (t, u) => {
-    sessionStorage.setItem('maker_token', t);
-    sessionStorage.setItem('maker_username', u);
+    localStorage.setItem('maker_token', t);
+    localStorage.setItem('maker_username', u);
     setToken(t);
     setUsername(u);
   };
 
   const handleLogout = () => {
-    sessionStorage.removeItem('maker_token');
-    sessionStorage.removeItem('maker_username');
+    localStorage.removeItem('maker_token');
+    localStorage.removeItem('maker_username');
     setToken(null);
     setUsername('');
   };

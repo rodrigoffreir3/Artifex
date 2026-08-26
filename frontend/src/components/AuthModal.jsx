@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import api from '../services/api';
 
 export default function AuthModal({ onAuthSuccess }) {
   const [isRegister, setIsRegister] = useState(false);
@@ -13,31 +14,20 @@ export default function AuthModal({ onAuthSuccess }) {
     setError('');
     setLoading(true);
 
-    const url = isRegister 
-      ? `http://${window.location.hostname}:5000/auth/register`
-      : `http://${window.location.hostname}:5000/auth/login`;
-
-    const body = isRegister 
+    const endpoint = isRegister ? '/auth/register' : '/auth/login';
+    const payload = isRegister 
       ? { username, email, password }
       : { username, password };
 
     try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.error || 'Erro na autenticação');
-      }
+      const response = await api.post(endpoint, payload);
+      const data = response.data;
 
-      sessionStorage.setItem('maker_token', data.token);
-      sessionStorage.setItem('maker_username', data.username);
+      localStorage.setItem('maker_token', data.token);
+      localStorage.setItem('maker_username', data.username);
       onAuthSuccess(data.token, data.username);
     } catch (err) {
-      setError(err.message);
+      setError(err.response?.data?.error || err.message || 'Erro na autenticação');
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { Cpu, Zap, Activity, Server } from 'lucide-react';
 
 export const Sidebar = () => {
@@ -7,7 +7,7 @@ export const Sidebar = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    axios.get(`http://${window.location.hostname}:5000/components`)
+    api.get('/components')
       .then(response => {
         setComponents(response.data);
         setLoading(false);
