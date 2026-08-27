@@ -64,14 +64,15 @@ _orig_sleep = _time.sleep
 
 def _sleep_impl(seconds):
     import js
-    from pyodide.ffi import to_js
+    import json
     # Envia atualizações em tempo real para a UI principal se houver logs ou ações
     if len(_output_buffer) > 0 or len(_gpio_actions) > 0:
-        js.postMessage(to_js({
+        _msg = json.dumps({
             'type': 'realtime_update',
             'output': list(_output_buffer),
             'actions': list(_gpio_actions)
-        }))
+        })
+        js.postMessage(js.JSON.parse(_msg))
         _output_buffer.clear()
         _gpio_actions.clear()
 
@@ -147,8 +148,8 @@ self.onmessage = async (e) => {
       await pyodide.runPythonAsync(fullCode);
 
       // 4. Retorna resultados
-      const output = pyodide.globals.get('_output_buffer').toJs();
-      const actions = pyodide.globals.get('_gpio_actions').toJs();
+      const output = pyodide.globals.get('_output_buffer').toJs({ dict_converter: Object.fromEntries });
+      const actions = pyodide.globals.get('_gpio_actions').toJs({ dict_converter: Object.fromEntries });
 
       self.postMessage({
         type: 'result',
