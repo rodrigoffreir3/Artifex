@@ -322,6 +322,7 @@ while True:
   };
 
   const handleSimulate = async () => {
+    if (isSimulating) return;
     if (!activeProjectId) return;
     if (nodes.length === 0) {
       setLogs(prev => [...prev, "[AVISO]: A bancada está vazia. Adicione componentes antes de simular."]);
@@ -352,10 +353,19 @@ while True:
     if (pinStateRef.current[13] === undefined) pinStateRef.current[13] = 25.0;
     if (pinStateRef.current[14] === undefined) pinStateRef.current[14] = 0;
 
+    let codeToRun = code;
+    // Se o código do Monaco estiver vazio ou se o usuário estiver na aba da Folha de Eventos
+    if (!codeToRun.trim() || activeTab === 'events') {
+      codeToRun = transpileEventsToPython(events);
+      setCode(codeToRun);
+      setIsCodeLinked(true);
+      setLogs(prev => [...prev, "[SISTEMA]: Código Python compilado automaticamente a partir da Folha de Eventos."]);
+    }
+
     setIsSimulating(true);
     setLogs(prev => [...prev, "-----------------------------------", "[SISTEMA]: Iniciando simulação no browser (Pyodide WASM)..."]);
     
-    pyodide.run(code, pinStateRef.current);
+    pyodide.run(codeToRun, pinStateRef.current);
   };
 
   const handleStop = () => {
@@ -488,13 +498,46 @@ while True:
                 <Arena3D nodes={nodes} />
               }
               eventsContent={
-                <EventSheet events={events} setEvents={setEvents} />
+                <div className="w-full h-full flex flex-col relative">
+                  {!isCodeLinked && (
+                    <div className="bg-amber-950/40 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-200 font-sans flex justify-between items-center shrink-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-amber-400">⚠️ Vínculo com Editor Monaco desfeito:</span>
+                        <span className="text-[11px] text-amber-300/90">Alterações aqui não estão sobrescrevendo o Monaco no momento.</span>
+                      </div>
+                      <button 
+                        onClick={() => {
+                          setIsCodeLinked(true);
+                          const py = transpileEventsToPython(events);
+                          setCode(py);
+                          setLogs(prev => [...prev, "[SISTEMA]: Vínculo com a Folha de Eventos restabelecido! Código Python sincronizado com sucesso."]);
+                        }}
+                        className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded text-[10px] uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-all shadow-md active:scale-95"
+                      >
+                        🔗 Reativar Vínculo e Sincronizar
+                      </button>
+                    </div>
+                  )}
+                  <EventSheet 
+                    events={events} 
+                    setEvents={(updater) => {
+                      setEvents(prev => {
+                        const newEvts = typeof updater === 'function' ? updater(prev) : updater;
+                        if (!code.trim() && !isCodeLinked) {
+                          setIsCodeLinked(true);
+                          setCode(transpileEventsToPython(newEvts));
+                        }
+                        return newEvts;
+                      });
+                    }} 
+                  />
+                </div>
               }
               codeContent={
                 <div className="w-full h-full flex flex-col relative select-text">
                   {isCodeLinked && activeTab === 'code' && (
-                    <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1 text-[10px] text-amber-400 font-mono font-bold uppercase tracking-wider flex justify-between items-center shrink-0">
-                      <span>Vínculo com a Folha de Eventos ativo. Qualquer alteração irá romper o vínculo.</span>
+                    <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 text-[10px] text-amber-400 font-mono font-bold uppercase tracking-wider flex justify-between items-center shrink-0">
+                      <span>🔗 Vínculo com a Folha de Eventos ativo. Qualquer edição manual pausará o vínculo.</span>
                       <button 
                         onClick={() => {
                           setIsCodeLinked(false);
@@ -502,7 +545,23 @@ while True:
                         }}
                         className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 px-2 py-0.5 rounded text-[8px] uppercase tracking-widest border border-amber-500/30 font-sans cursor-pointer"
                       >
-                        Romper
+                        Pausar Vínculo
+                      </button>
+                    </div>
+                  )}
+                  {!isCodeLinked && activeTab === 'code' && (
+                    <div className="bg-slate-900 border-b border-slate-800 px-4 py-1.5 text-[10px] text-slate-300 font-mono flex justify-between items-center shrink-0">
+                      <span>✂️ Edição manual do código ativa (Vínculo com a Folha de Eventos pausado).</span>
+                      <button 
+                        onClick={() => {
+                          setIsCodeLinked(true);
+                          const py = transpileEventsToPython(events);
+                          setCode(py);
+                          setLogs(prev => [...prev, "[SISTEMA]: Vínculo com a Folha de Eventos restabelecido. Código gerado dos eventos inserido no editor."]);
+                        }}
+                        className="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded text-[9px] uppercase tracking-widest font-sans cursor-pointer font-bold transition-colors"
+                      >
+                        🔗 Reconectar à Folha de Eventos
                       </button>
                     </div>
                   )}
