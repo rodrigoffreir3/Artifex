@@ -29,6 +29,7 @@ vi.mock('react', () => {
       fn();
     },
     useRef: (init) => ({ current: init }),
+    useCallback: (fn) => fn,
   };
 });
 

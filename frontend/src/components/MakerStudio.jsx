@@ -346,6 +346,12 @@ while True:
 
     pin14StateRef.current = 0;
 
+    // Garante valores iniciais realistas para sensores
+    if (pinStateRef.current[11] === undefined) pinStateRef.current[11] = 60.0;
+    if (pinStateRef.current[12] === undefined) pinStateRef.current[12] = 500.0;
+    if (pinStateRef.current[13] === undefined) pinStateRef.current[13] = 25.0;
+    if (pinStateRef.current[14] === undefined) pinStateRef.current[14] = 0;
+
     setIsSimulating(true);
     setLogs(prev => [...prev, "-----------------------------------", "[SISTEMA]: Iniciando simulação no browser (Pyodide WASM)..."]);
     

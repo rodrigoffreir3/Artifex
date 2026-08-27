@@ -1,10 +1,18 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 export function usePyodide(onResult, onError) {
   const workerRef = useRef(null);
   const [status, setStatus] = useState('loading'); // loading | ready | running | error
 
-  useEffect(() => {
+  const spawnWorker = useCallback(() => {
+    if (workerRef.current) {
+      try {
+        workerRef.current.terminate();
+      } catch {
+        // Ignore
+      }
+    }
+
     const worker = new Worker(new URL('../workers/pyodide.worker.js', import.meta.url), { type: 'module' });
     
     worker.postMessage({ type: 'init' });
@@ -28,11 +36,18 @@ export function usePyodide(onResult, onError) {
     };
 
     workerRef.current = worker;
+    return worker;
+  }, [onResult, onError]);
+
+  useEffect(() => {
+    spawnWorker();
 
     return () => {
-      worker.terminate();
+      if (workerRef.current) {
+        workerRef.current.terminate();
+      }
     };
-  }, [onResult, onError]);
+  }, [spawnWorker]);
 
   const run = (code, pinState) => {
     if (workerRef.current) {
@@ -43,8 +58,15 @@ export function usePyodide(onResult, onError) {
 
   const stop = () => {
     if (workerRef.current) {
-      workerRef.current.postMessage({ type: 'stop' });
-      setStatus('ready');
+      try {
+        workerRef.current.postMessage({ type: 'stop' });
+        workerRef.current.terminate();
+      } catch {
+        // Ignore
+      }
+      workerRef.current = null;
+      setStatus('loading');
+      spawnWorker();
     }
   };
 

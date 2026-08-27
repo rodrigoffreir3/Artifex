@@ -8,11 +8,13 @@ async function init() {
   self.postMessage({ type: 'ready' });
 }
 
-function buildSandboxedCode(userCode) {
+function buildSandboxedCode() {
   const prefix = `
 import time as _time
 import sys as _sys
 import types as _types
+import asyncio as _asyncio
+import ast as _ast
 
 def analogRead(pin):
     return float(_pin_state.get(str(pin), 0))
@@ -60,9 +62,7 @@ class _print:
 
 print = _print()
 
-_orig_sleep = _time.sleep
-
-def _sleep_impl(seconds):
+async def _async_sleep(seconds):
     import js
     import json
     # Envia atualizações em tempo real para a UI principal se houver logs ou ações
@@ -76,15 +76,15 @@ def _sleep_impl(seconds):
         _output_buffer.clear()
         _gpio_actions.clear()
 
-    deadline = _time.monotonic() + max(0.0, float(seconds))
-    while _time.monotonic() < deadline:
-        if _stop_requested:
-            raise SystemExit("Simulação interrompida pelo usuário")
-        _orig_sleep(0.01)
+    if _stop_requested:
+        raise SystemExit("Simulação interrompida pelo usuário")
 
-_time.sleep = _sleep_impl
+    await _asyncio.sleep(max(0.005, float(seconds)))
+
+    if _stop_requested:
+        raise SystemExit("Simulação interrompida pelo usuário")
 `;
-  return prefix + "\n" + userCode;
+  return prefix;
 }
 
 let AST_GUARD_SCRIPT = null;
@@ -130,8 +130,6 @@ self.onmessage = async (e) => {
       }
 
       // 2. Prepara variáveis de simulação
-      const fullCode = buildSandboxedCode(payload.code);
-      
       const pinDict = {};
       Object.entries(payload.pinState || {}).forEach(([k, v]) => {
         pinDict[String(k)] = Number(v) || 0;
@@ -142,12 +140,34 @@ self.onmessage = async (e) => {
       pyodide.globals.set('_gpio_actions', pyodide.toPy([]));
       pyodide.globals.set('_stop_requested', false);
 
+      // 3. Transforma time.sleep(...) para await _async_sleep(...) cooperativo
+      pyodide.globals.set('_user_code_raw', payload.code);
+      await pyodide.runPythonAsync(`
+import ast as _ast
+class _SleepTransformer(_ast.NodeTransformer):
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        if isinstance(node.func, _ast.Attribute) and node.func.attr == 'sleep':
+            return _ast.Await(value=_ast.Call(func=_ast.Name(id='_async_sleep', ctx=_ast.Load()), args=node.args, keywords=node.keywords))
+        return node
+
+try:
+    _tree = _ast.parse(_user_code_raw)
+    _transformed = _SleepTransformer().visit(_tree)
+    _ast.fix_missing_locations(_transformed)
+    _user_code_transformed = _ast.unparse(_transformed)
+except Exception:
+    _user_code_transformed = _user_code_raw
+`);
+      const transformedCode = pyodide.globals.get('_user_code_transformed');
+      const fullCode = buildSandboxedCode() + "\n" + transformedCode;
+
       self.postMessage({ type: 'status', status: 'running' });
 
-      // 3. Executa a simulação
+      // 4. Executa a simulação assíncrona cooperativa
       await pyodide.runPythonAsync(fullCode);
 
-      // 4. Retorna resultados
+      // 5. Retorna resultados finais
       const output = pyodide.globals.get('_output_buffer').toJs({ dict_converter: Object.fromEntries });
       const actions = pyodide.globals.get('_gpio_actions').toJs({ dict_converter: Object.fromEntries });
 
@@ -168,9 +188,10 @@ self.onmessage = async (e) => {
         const setPinFn = pyodide.globals.get('_set_pin');
         if (setPinFn) {
           setPinFn(payload.pin, payload.value);
+        } else {
+          pyodide.runPython(`if '_pin_state' in globals(): _pin_state['${payload.pin}'] = float(${payload.value})`);
         }
       } catch {
-        // Fallback direto via Python
         try {
           pyodide.runPython(`if '_pin_state' in globals(): _pin_state['${payload.pin}'] = float(${payload.value})`);
         } catch {
