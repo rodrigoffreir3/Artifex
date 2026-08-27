@@ -35,8 +35,13 @@ export const CommissionModal = ({ isOpen, onClose, activeProjectId, code, onLog 
   }, [activeProjectId, code, onLog]);
 
   useEffect(() => {
-    if (isOpen && activeProjectId) {
-      handleCommission(target);
+    if (isOpen) {
+      if (activeProjectId) {
+        handleCommission(target);
+      } else {
+        setCommissionData(null);
+        setError("Nenhum projeto ativo selecionado. Crie ou selecione um projeto no topo para comissionar.");
+      }
     } else {
       setCommissionData(null);
       setError(null);

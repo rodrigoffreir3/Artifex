@@ -13,12 +13,19 @@ import subprocess
 import urllib.request
 import urllib.error
 
-def check_mpremote_installed():
+def get_mpremote_cmd():
+    """Retorna o comando base para executar o mpremote (seja como binário ou módulo python)."""
     try:
         subprocess.run(['mpremote', '--version'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
-        return True
+        return ['mpremote']
     except (subprocess.CalledProcessError, FileNotFoundError):
-        return False
+        pass
+
+    try:
+        subprocess.run([sys.executable, '-m', 'mpremote', '--version'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        return [sys.executable, '-m', 'mpremote']
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
 
 def fetch_script_by_uuid(uuid_str, base_url="http://localhost:5000"):
     url = f"{base_url.rstrip('/')}/commission/script/{uuid_str}"
@@ -56,7 +63,8 @@ def flash_esp32(device_code, expected_sha, port=None):
     print("✅ Integridade SHA-256 confirmada com sucesso!")
 
     # 2. Verifica se o mpremote está disponível
-    if not check_mpremote_installed():
+    mpremote_base = get_mpremote_cmd()
+    if not mpremote_base:
         print("\n❌ A ferramenta 'mpremote' não foi encontrada no seu ambiente Python.")
         print("💡 Instale executando:")
         print("   pip install mpremote")
@@ -69,7 +77,7 @@ def flash_esp32(device_code, expected_sha, port=None):
 
     try:
         # 4. Transfere para o ESP32 como :main.py
-        cmd_cp = ['mpremote']
+        cmd_cp = list(mpremote_base)
         if port:
             cmd_cp += ['connect', port]
         cmd_cp += ['fs', 'cp', tmp_path, ':main.py']
@@ -83,7 +91,7 @@ def flash_esp32(device_code, expected_sha, port=None):
             sys.exit(1)
 
         # 5. Soft reset para inicializar o código gravado imediatamente
-        cmd_reset = ['mpremote']
+        cmd_reset = list(mpremote_base)
         if port:
             cmd_reset += ['connect', port]
         cmd_reset += ['reset']

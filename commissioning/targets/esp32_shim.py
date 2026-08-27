@@ -9,12 +9,24 @@ _pins_in = {}
 _pwms = {}
 _adcs = {}
 
+# Mapeamento transparente de pinos padrao do simulador Maker Lab para pinos seguros do ESP32
+# Permite que projetos criados na bancada virtual funcionem no ESP32 fisico sem alteracao
+_PIN_ALIASES = {
+    9: 18,   # Motor Esquerdo (RPi 9 -> ESP32 GPIO 18 PWM)
+    10: 19,  # Motor Direito  (RPi 10 -> ESP32 GPIO 19 PWM)
+    11: 34,  # Sensor Ultrassonico ADC (RPi 11 -> ESP32 GPIO 34 ADC1_CH6)
+}
+
 # Pinos proibidos no ESP32 WROOM (conectados a memoria flash interna SPI)
 # Usar esses pinos trava a placa imediatamente (R-1)
 _RESERVED_PINS = {6, 7, 8, 9, 10, 11}
 
 def _validate_safe_pin(pin):
     p = int(pin)
+    # Se for um pino padrao do simulador com alias seguro, utiliza o alias
+    if p in _PIN_ALIASES:
+        return _PIN_ALIASES[p]
+
     if p in _RESERVED_PINS:
         raise ValueError(
             f"PINO_RESERVADO: O pino GPIO {p} e reservado para a memoria flash interna do ESP32 "

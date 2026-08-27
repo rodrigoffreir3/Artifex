@@ -610,7 +610,7 @@ while True:
         isOpen={isCommissionModalOpen}
         onClose={() => setIsCommissionModalOpen(false)}
         activeProjectId={activeProjectId}
-        code={code}
+        code={activeTab === 'events' || !code.trim() ? transpileEventsToPython(events) : code}
         onLog={(msg) => setLogs(prev => [...prev, msg])}
       />
     </div>
