@@ -2,13 +2,13 @@ import axios from 'axios';
 
 // Instância centralizada do Axios para o Maker Lab (padrão AppFitness)
 const api = axios.create({
-  baseURL: `http://${window.location.hostname}:5000`,
+  baseURL: typeof window !== 'undefined' && window.location ? `http://${window.location.hostname}:5000` : 'http://localhost:5000',
 });
 
 // Interceptor de Requisição: Injeta o token JWT persistido no localStorage
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('maker_token');
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('maker_token') : null;
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

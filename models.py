@@ -54,3 +54,28 @@ class Component(db.Model):
         self.spec_sheet = spec_sheet
         self.image_url = image_url
         self.footprint = footprint
+
+class CommissionedScript(db.Model):
+    """ Scripts comissionados para gravação em hardware físico (SPEC-019) """
+    __tablename__ = 'commissioned_scripts'
+    id = db.Column(db.Integer, primary_key=True)
+    uuid = db.Column(db.String(36), unique=True, nullable=False)
+    project_id = db.Column(db.Integer, db.ForeignKey('projects.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    target = db.Column(db.String(20), nullable=False, default='esp32')
+    device_code = db.Column(db.Text, nullable=False)
+    sha256 = db.Column(db.String(64), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # Construtor explícito
+    def __init__(self, uuid, project_id, user_id, target, device_code, sha256, expires_at, active=True):
+        self.uuid = uuid
+        self.project_id = project_id
+        self.user_id = user_id
+        self.target = target
+        self.device_code = device_code
+        self.sha256 = sha256
+        self.expires_at = expires_at
+        self.active = active

@@ -8,7 +8,8 @@ import {
   Zap, 
   Code2, 
   Activity, 
-  Box 
+  Box,
+  Cpu
 } from 'lucide-react';
 import { useMakerStore } from '../store/useMakerStore';
 
@@ -30,6 +31,7 @@ export const Toolbar = ({
   openTab,
   handleClear,
   handleSave,
+  handleCommission,
   handleSimulate,
   handleStop,
   handleLogout
@@ -111,6 +113,15 @@ export const Toolbar = ({
         </button>
         <button onClick={handleSave} disabled={isSimulating} className="bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 border border-slate-700 px-3.5 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-1.5 uppercase cursor-pointer">
           <Save size={14} /> Salvar
+        </button>
+
+        <button 
+          onClick={handleCommission} 
+          disabled={isSimulating}
+          className="bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 hover:border-indigo-400 px-3.5 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-1.5 uppercase cursor-pointer shadow-[0_0_12px_rgba(99,102,241,0.15)] active:scale-95 disabled:opacity-50"
+          title="Comissionar código validado para hardware físico (ESP32 / Raspberry Pi)"
+        >
+          <Cpu size={14} className="text-indigo-400" /> Comissionar
         </button>
 
         {!isSimulating ? (

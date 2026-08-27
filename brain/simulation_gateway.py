@@ -9,10 +9,16 @@ sys.path.append(BASE_DIR)
 # Carrega variáveis de ambiente do .env local
 load_dotenv()
 
-from flask import Flask, request, jsonify, g
+import uuid
+import hashlib
+from datetime import datetime, timedelta
+
+from flask import Flask, request, jsonify, g, Response
 from flask_cors import CORS
-from models import db, Component, Project, User
+from models import db, Component, Project, User, CommissionedScript
 from brain.auth import require_auth, create_token
+from commissioning.ast_guard import validate_code
+from commissioning.transpiler import transpile, TARGETS
 
 app = Flask(__name__)
 
@@ -210,5 +216,124 @@ def simulate():
         "logic_level": project.board_type
     })
 
+# ==========================================
+# 🚀 ROTAS DE COMISSIONAMENTO FÍSICO (SPEC-019)
+# ==========================================
+
+@app.route('/commission/<int:project_id>', methods=['POST'])
+@require_auth
+def commission_project(project_id):
+    project = db.session.get(Project, project_id)
+    if not project:
+        return jsonify({"status": "error", "message": "Projeto não encontrado"}), 404
+    if project.user_id != g.user_id:
+        return jsonify({"status": "error", "message": "Acesso não autorizado"}), 403
+
+    data = request.json or {}
+    target = data.get('target', 'esp32')
+    user_code = data.get('code', project.code_content or '')
+
+    # 1. Validação com AST Guard (Fail-Closed - P-4)
+    try:
+        is_safe, message = validate_code(user_code)
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"Erro interno ao validar código: {e}"}), 400
+
+    if not is_safe:
+        return jsonify({"status": "error", "message": f"🚫 BLOQUEADO_PELO_SANDBOX: {message}"}), 400
+
+    # 2. Transpilação para o alvo
+    try:
+        device_code = transpile(user_code, target)
+    except (ValueError, FileNotFoundError) as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+    # 3. Hash SHA-256 e criação do registro
+    sha256 = hashlib.sha256(device_code.encode('utf-8')).hexdigest()
+    script_uuid = str(uuid.uuid4())
+    expires_at = datetime.utcnow() + timedelta(hours=24)
+
+    record = CommissionedScript(
+        uuid=script_uuid,
+        project_id=project_id,
+        user_id=g.user_id,
+        target=target,
+        device_code=device_code,
+        sha256=sha256,
+        expires_at=expires_at,
+        active=True
+    )
+
+    try:
+        db.session.add(record)
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": f"Erro ao registrar comissionamento: {e}"}), 500
+
+    base_url = request.host_url.rstrip('/')
+    flash_command = (
+        f"python scripts/flash_esp32.py --uuid {script_uuid} --sha256 {sha256}"
+        if target == 'esp32'
+        else f"curl -sSL {base_url}/commission/install/{script_uuid} | bash"
+    )
+
+    return jsonify({
+        "status": "success",
+        "uuid": script_uuid,
+        "sha256": sha256,
+        "target": target,
+        "device_code": device_code,
+        "flash_command": flash_command,
+        "expires_at": expires_at.isoformat()
+    }), 201
+
+@app.route('/commission/script/<script_uuid>', methods=['GET'])
+def get_commissioned_script(script_uuid):
+    record = db.session.query(CommissionedScript).filter(CommissionedScript.uuid == script_uuid).first()
+    if not record:
+        return jsonify({"status": "error", "message": "Script não encontrado"}), 404
+    if not record.active or datetime.utcnow() > record.expires_at:
+        return jsonify({"status": "error", "message": "Script expirado ou inativo"}), 410
+
+    return Response(record.device_code, mimetype='text/x-python')
+
+@app.route('/commission/install/<script_uuid>', methods=['GET'])
+def get_commissioned_installer(script_uuid):
+    record = db.session.query(CommissionedScript).filter(CommissionedScript.uuid == script_uuid).first()
+    if not record:
+        return Response("#!/bin/bash\necho 'Erro: Script de comissionamento não encontrado'\nexit 1\n", status=404, mimetype='text/x-shellscript')
+    if not record.active or datetime.utcnow() > record.expires_at:
+        return Response("#!/bin/bash\necho 'Erro: Script expirado (validade de 24h excedida)'\nexit 1\n", status=410, mimetype='text/x-shellscript')
+
+    base_url = request.host_url.rstrip('/')
+    script_url = f"{base_url}/commission/script/{record.uuid}"
+
+    installer_bash = f"""#!/bin/bash
+set -euo pipefail
+echo "🚀 Maker Lab PaaS — Comissionamento Físico ({record.target.upper()})"
+echo "=========================================================="
+TMP_FILE=$(mktemp /tmp/maker_script_XXXXXX.py)
+trap 'rm -f "$TMP_FILE"' EXIT
+
+echo "📥 Baixando código comissionado..."
+curl -sSL "{script_url}" -o "$TMP_FILE"
+
+EXPECTED_SHA="{record.sha256}"
+ACTUAL_SHA=$(sha256sum "$TMP_FILE" | awk '{{print $1}}')
+
+if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+    echo "❌ FALHA DE INTEGRIDADE: O hash SHA-256 do arquivo baixado ($ACTUAL_SHA) não confere com o esperado ($EXPECTED_SHA)!"
+    exit 1
+fi
+
+echo "✅ Integridade verificada com sucesso (SHA-256: $ACTUAL_SHA)"
+echo "▶️ Executando código no hardware..."
+python3 "$TMP_FILE"
+"""
+    return Response(installer_bash, mimetype='text/x-shellscript')
+
 if __name__ == '__main__':
+    with app.app_context():
+        db.create_all()
     app.run(host='0.0.0.0', port=5000)

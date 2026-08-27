@@ -24,6 +24,7 @@ import DHT11Panel from './DHT11Panel';
 import PIRPanel from './PIRPanel';
 import PhysicsArena from './PhysicsArena';
 import Arena3D from './Arena3D';
+import CommissionModal from './CommissionModal';
 
 import { useMakerStore } from '../store/useMakerStore';
 import { usePyodide } from '../hooks/usePyodide';
@@ -62,6 +63,7 @@ while True:
   const [code, setCode] = useState(defaultCode);
   const [logs, setLogs] = useState(["[SISTEMA]: Inicializando Ambiente Maker Lab..."]);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [isCommissionModalOpen, setIsCommissionModalOpen] = useState(false);
   const [selectedSensorNode, setSelectedSensorNode] = useState(null);
 
   const [myProjects, setMyProjects] = useState([]);
@@ -404,6 +406,7 @@ while True:
         openTab={openTab}
         handleClear={handleClear}
         handleSave={handleSave}
+        handleCommission={() => setIsCommissionModalOpen(true)}
         handleSimulate={handleSimulate}
         handleStop={handleStop}
         handleLogout={onLogout}
@@ -601,6 +604,15 @@ while True:
           />
         </div>
       </div>
+
+      {/* Modal de Comissionamento Físico (SPEC-019) */}
+      <CommissionModal 
+        isOpen={isCommissionModalOpen}
+        onClose={() => setIsCommissionModalOpen(false)}
+        activeProjectId={activeProjectId}
+        code={code}
+        onLog={(msg) => setLogs(prev => [...prev, msg])}
+      />
     </div>
   );
 };
