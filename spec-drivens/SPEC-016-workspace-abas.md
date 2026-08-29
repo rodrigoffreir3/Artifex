@@ -1,8 +1,8 @@
 # SPEC-016 — Workspace com abas (Arena 2D, Arena 3D, Folha de Eventos, Editor)
 
-> **Status**: 🔲 PENDENTE
-> **Prioridade**: P1 — resolve incômodo de uso diário confirmado pelo Rodrigo
-> **Estimativa**: 8–12 horas
+> **Status**: ✅ CONCLUÍDA
+> **Evidência**: Implementado em `components/workspace/TabBar.jsx`, `components/workspace/WorkspacePanel.jsx` e `components/MakerStudio.jsx`. Sistema com 5 abas operacionais (Bancada, Folha de Eventos, Monaco, Arena 2D, Arena 3D) com preservação de contexto DOM.
+> **Prioridade**: P1
 > **Branch**: `spec/016-workspace-abas`
 > **Princípios em foco**: P-1, P-2, P-3, P-8
 

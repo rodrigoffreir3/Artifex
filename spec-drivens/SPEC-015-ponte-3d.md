@@ -1,8 +1,8 @@
 # SPEC-015 — Arena 3D: validação de chassi impresso × footprint de componentes
 
-> **Status**: 🔲 PENDENTE
-> **Prioridade**: P2 — valor direto para o uso real (peças de robótica na Bambu A1)
-> **Estimativa**: 14–20 horas
+> **Status**: ✅ CONCLUÍDA
+> **Evidência**: Implementado em `components/Arena3D.jsx` (Three.js WebGL, STLLoader), `utils/footprintCollision.js` (`checkAABBCollision`, `isFullyContained`), `utils/drillTemplateExport.js` e validado em `tests/footprint.test.js`. RF-1 a RF-6 presentes e funcionais.
+> **Prioridade**: P2
 > **Branch**: `spec/015-arena-3d-footprint`
 > **Princípios em foco**: P-1, P-6, D-010
 

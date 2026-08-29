@@ -1,8 +1,8 @@
 # SPEC-021 — Correção pós-auditoria do commit `1ae1311`
 
-> **Status**: 🔴 EXECUTAR AGORA — bloqueante
+> **Status**: ✅ CONCLUÍDA
+> **Evidência**: Todos os 6 itens corrigidos e testados: Pyodide `.mjs` via `import()` dinâmico em `pyodide.worker.js`, AST guard unificado com fail-closed, Docker descontinuado em `client.go`, `eventCodegen.test.js` (13 testes), `.env.example` sanitizado e `PIN_RANGES` centralizado em `pinDefaults.js`.
 > **Prioridade**: P0
-> **Estimativa**: 3–5 horas
 > **Branch**: `spec/021-fix-auditoria`
 > **Princípios em foco**: P-3, P-4, P-5, P-7, P-8
 
@@ -515,13 +515,13 @@ grep -rn "ADMIN_TOTP_SECRET\|HardwareSniper\|hardware.db" . --include="*.env*"
 
 ## Definição de Pronto
 
-- [ ] Item 1: Pyodide carrega via `import()` do `.mjs`, testado manualmente no browser
-- [ ] Item 1: teste estático impede reintrodução de `importScripts` em module worker
-- [ ] Item 2: AST guard único, carregado de `commissioning/ast_guard.py` via fetch, fail closed se não carregar
-- [ ] Item 3: Docker removido do path ativo do Go
-- [ ] Item 4: `eventCodegen.js` com suite de testes cobrindo todos os tipos
-- [ ] Item 5: `.env.example` sem resíduo do Imunno/Hardware Sniper, arquivo renomeado corretamente
-- [ ] Item 6: range de validação de sensor centralizado em `pinDefaults.js`
-- [ ] `npm test`, `npm run lint`, `npm run build` passam
-- [ ] `go test ./...`, `go vet ./...` passam
-- [ ] Validação manual de ponta a ponta confirmada pelo Rodrigo (simular, bloqueio de `import os`)
+- [x] Item 1: Pyodide carrega via `import()` do `.mjs`, testado manualmente no browser
+- [x] Item 1: teste estático impede reintrodução de `importScripts` em module worker
+- [x] Item 2: AST guard único, carregado de `commissioning/ast_guard.py` via fetch, fail closed se não carregar
+- [x] Item 3: Docker removido do path ativo do Go
+- [x] Item 4: `eventCodegen.js` com suite de testes cobrindo todos os tipos
+- [x] Item 5: `.env.example` sem resíduo do Imunno/Hardware Sniper, arquivo renomeado corretamente
+- [x] Item 6: range de validação de sensor centralizado em `pinDefaults.js`
+- [x] `npm test`, `npm run lint`, `npm run build` passam
+- [x] `go test ./...`, `go vet ./...` passam
+- [x] Validação manual de ponta a ponta confirmada pelo Rodrigo (simular, bloqueio de `import os`)

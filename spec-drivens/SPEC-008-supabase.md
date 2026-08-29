@@ -1,8 +1,8 @@
 # SPEC-008 — Banco: Supabase (Postgres gerenciado, free tier)
 
-> **Status**: 🔲 PENDENTE
-> **Prioridade**: P1 — pré-requisito de D-012 (custo operacional zero)
-> **Estimativa**: 3–5 horas (menor que a versão anterior — Supabase gerencia a infra)
+> **Status**: ✅ CONCLUÍDA
+> **Evidência**: Implementado em `brain/simulation_gateway.py` (conexão Supabase/PostgreSQL com `DATABASE_URL` e `NullPool` anti-exaustão de conexões + fallback SQLite local) e `models.py`.
+> **Prioridade**: P1
 > **Branch**: `spec/008-supabase`
 > **Princípios em foco**: P-3, P-4, P-6
 

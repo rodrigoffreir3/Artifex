@@ -1,8 +1,8 @@
 # SPEC-012 — Sandbox → Pyodide (Python no browser via WASM)
 
-> **Status**: 🔲 PENDENTE
-> **Prioridade**: P1 — pré-requisito de D-012 (custo operacional zero)
-> **Estimativa**: 16–24 horas
+> **Status**: ✅ CONCLUÍDA
+> **Evidência**: Implementado em `workers/pyodide.worker.js` (Pyodide WASM com execução cooperativa assíncrona, mocks de hardware e injeção de sinais), `hooks/usePyodide.js` e `commissioning/ast_guard.py`.
+> **Prioridade**: P1
 > **Branch**: `spec/012-pyodide`
 > **ADR obrigatório**: `docs/adr/002-pyodide-vs-docker.md` (aprovado antes de iniciar)
 > **Princípios em foco**: P-4, P-6, P-7, P-8

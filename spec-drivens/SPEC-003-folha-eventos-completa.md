@@ -1,8 +1,8 @@
 # SPEC-003 — Folha de Eventos: vocabulário completo
 
-> **Status**: 🟡 PARCIAL — `print`/`sleep`/PIR entraram no último commit, resto falta
+> **Status**: ✅ CONCLUÍDA
+> **Evidência**: Implementado em `utils/eventCodegen.js` (condições `always`/`timer`/`analog`/`digital`, ações `digital-write`/`analog-write`/`pwm-write`/`wait-ms`/`print`), `components/EventSheet.jsx` (reordenação drag-and-drop) e validado em `tests/eventCodegen.test.js` (13 testes passando). RF-1 a RF-7 completos.
 > **Prioridade**: P1
-> **Estimativa**: 6–10 horas
 > **Branch**: `spec/003-folha-eventos-completa`
 > **Princípios em foco**: P-1, P-2, P-5, P-6
 

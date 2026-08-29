@@ -1,13 +1,15 @@
-# Constituição do Maker Lab — v3
+# Constituição do Maker Lab — v4
 
 Documento **vinculante**. Toda decisão técnica responde primeiro a este texto.
 Conflito entre SPEC e constituição: a SPEC é inválida e precisa ser reescrita.
 
-Contexto de produto (mudou em v3): **ferramenta pessoal do Rodrigo**, não SaaS
-comercial. Usuário único. Uso real: projetar peças de robótica para impressão 3D
-(Bambu Lab A1), programar a eletrônica, validar em simulação, comissionar no
-hardware. Comercialização só se alguém pedir. Isso muda prioridades — não muda
-o padrão de qualidade.
+Contexto de produto (mudou em v4): **plataforma de referência (physical AI / robótica educacional)**.
+Uso real: projetar peças de robótica para impressão 3D (Bambu Lab A1), programar a eletrônica
+(visual e textual), validar em simulação física e gráfica, e comissionar diretamente no hardware
+físico (ESP32 / Raspberry Pi). Habilita demonstrações comerciais e licenciamento para cursos e escolas.
+Fica registrado explicitamente na v4: a mudança de contexto de produto não implica, por si só,
+mudança para multi-tenant (permanece fora de escopo até decisão futura explícita).
+Preservam-se os 8 princípios de engenharia e as 12 decisões arquiteturais inalterados.
 
 ---
 

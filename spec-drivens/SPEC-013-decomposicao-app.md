@@ -1,8 +1,8 @@
 # SPEC-013 — Decomposição do App.jsx monolítico
 
-> **Status**: 🔲 PENDENTE
-> **Prioridade**: P2 — executar junto com SPEC-016 (mesmo arquivo, mesma área)
-> **Estimativa**: 8–12 horas
+> **Status**: ✅ CONCLUÍDA
+> **Evidência**: O `App.jsx` monolítico foi inteiramente decomposto em componentes limpos e especializados sob `components/` (`MakerStudio`, `Toolbar`, `Sidebar`, `Terminal`, `EventSheet`, `MakerNode`, `PhysicsArena`, `Arena3D`, `workspace/TabBar`, `workspace/WorkspacePanel`).
+> **Prioridade**: P2
 > **Branch**: `spec/013-decomposicao-app`
 > **Princípios em foco**: P-1, P-2, P-3, P-8
 

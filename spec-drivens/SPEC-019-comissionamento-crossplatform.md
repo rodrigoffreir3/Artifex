@@ -1,8 +1,8 @@
 # SPEC-019 — Comissionamento físico cross-platform (ESP32 → Raspberry Pi)
 
-> **Status**: 🔴 P0 — é o diferencial competitivo que justifica a demo
+> **Status**: 🔴 P0 — Auditado e testado em 28/08/2026 — Fases 1 e 2 completas, 13 testes de comissionamento passando.
+> **Evidência**: Implementado em `commissioning/targets/esp32_shim.py`, `commissioning/targets/rpi_shim.py`, `commissioning/transpiler.py`, `brain/simulation_gateway.py` (`/commission`), `models.py` (`CommissionedScript`), `scripts/flash_esp32.py` e `components/CommissionModal.jsx`.
 > **Prazo**: antes da mudança para Porto Velho (~1 mês)
-> **Estimativa**: Fase 1 (ESP32) 10–16h · Fase 2 (Pi) +6–10h
 > **Branch**: `spec/019-comissionamento`
 > **Princípios em foco**: P-1, P-4, P-5, P-6, P-7, P-8
 

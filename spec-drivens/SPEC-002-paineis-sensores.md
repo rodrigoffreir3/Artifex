@@ -1,8 +1,8 @@
 # SPEC-002 — Painéis de sensores: LDR, DHT11 e PIR
 
-> **Status**: 🟡 PARCIAL — snap-to-grid e handles concluídos, painéis não
+> **Status**: ✅ CONCLUÍDA
+> **Evidência**: Implementado em `LDRPanel.jsx`, `PIRPanel.jsx`, `DHT11Panel.jsx`, `SensorControlPanel.jsx` e `utils/pinDefaults.js` (`PIN_RANGES`, `getRangeForPin`). Todos os requisitos RF-1 a RF-6 validados.
 > **Prioridade**: P1
-> **Estimativa**: 4–6 horas
 > **Branch**: `spec/002-paineis-sensores`
 > **Princípios em foco**: P-1, P-2, P-5
 
