@@ -9,7 +9,9 @@ import {
   Code2, 
   Activity, 
   Box,
-  Cpu
+  Cpu,
+  Radio,
+  Wifi
 } from 'lucide-react';
 import { useMakerStore } from '../store/useMakerStore';
 
@@ -27,6 +29,8 @@ export const Toolbar = ({
   myProjects,
   isSimulating,
   pyodideStatus,
+  twinStatus,
+  handleToggleTwin,
   activeTab,
   openTab,
   handleClear,
@@ -113,6 +117,26 @@ export const Toolbar = ({
         </button>
         <button onClick={handleSave} disabled={isSimulating} className="bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 border border-slate-700 px-3.5 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-1.5 uppercase cursor-pointer">
           <Save size={14} /> Salvar
+        </button>
+
+        {/* Botão Digital Twin (SPEC-018) */}
+        <button
+          onClick={handleToggleTwin}
+          className={`px-3 py-2 rounded-lg font-bold text-xs transition-all flex items-center gap-1.5 uppercase cursor-pointer border ${
+            twinStatus === 'connected'
+              ? 'bg-emerald-950/60 border-emerald-500/80 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.3)] animate-pulse'
+              : twinStatus === 'connecting'
+              ? 'bg-amber-950/60 border-amber-500/80 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+              : 'bg-slate-800 hover:bg-slate-700 text-slate-400 border-slate-700'
+          }`}
+          title={
+            twinStatus === 'connected'
+              ? "Digital Twin Ativo: Sincronizando sensores e atuadores com o ESP32 em tempo real"
+              : "Clique para conectar a ponte do Digital Twin (ESP32 via Serial/WS)"
+          }
+        >
+          <Radio size={14} className={twinStatus === 'connected' ? 'text-emerald-400' : 'text-slate-400'} />
+          <span>{twinStatus === 'connected' ? 'Twin Online' : twinStatus === 'connecting' ? 'Conectando...' : 'Twin Offline'}</span>
         </button>
 
         <button 

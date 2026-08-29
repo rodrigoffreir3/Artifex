@@ -1,0 +1,134 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+
+/**
+ * Hook para gerenciar a conexão do Digital Twin Bidirecional (SPEC-018)
+ * Conecta via WebSocket local com o bridge_esp32 e roteia sinais de hardware em tempo real.
+ */
+export const useDigitalTwin = ({ onSensorReport, onLog }) => {
+  const [twinStatus, setTwinStatus] = useState('disconnected'); // 'disconnected' | 'connecting' | 'connected'
+  const [lastReading, setLastReading] = useState(null);
+  const [deviceInfo, setDeviceInfo] = useState(null);
+  
+  const wsRef = useRef(null);
+  const lastHeartbeatRef = useRef(0);
+  const reconnectTimeoutRef = useRef(null);
+
+  const connect = useCallback((wsUrl = 'ws://localhost:8765') => {
+    if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+
+    setTwinStatus('connecting');
+    if (onLog) onLog(`[DIGITAL TWIN]: Conectando à ponte de hardware em ${wsUrl}...`);
+
+    try {
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        setTwinStatus('connected');
+        lastHeartbeatRef.current = Date.now();
+        if (onLog) onLog(`🟢 [DIGITAL TWIN]: Hardware físico conectado e sincronizado!`);
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          lastHeartbeatRef.current = Date.now();
+
+          if (data.type === 'twin:status') {
+            setDeviceInfo(data);
+          } else if (data.type === 'twin:sensor_report') {
+            setLastReading(data);
+            if (onSensorReport && typeof data.pin === 'number' && typeof data.value === 'number') {
+              onSensorReport(data.pin, data.value);
+            }
+          }
+        } catch (e) {
+          console.error("Erro ao processar telemetria do Digital Twin:", e);
+        }
+      };
+
+      ws.onclose = () => {
+        setTwinStatus('disconnected');
+        wsRef.current = null;
+      };
+
+      ws.onerror = () => {
+        setTwinStatus('disconnected');
+        if (wsRef.current) {
+          wsRef.current.close();
+        }
+      };
+
+    } catch (e) {
+      setTwinStatus('disconnected');
+      console.error("Falha ao criar WebSocket do Digital Twin:", e);
+    }
+  }, [onSensorReport, onLog]);
+
+  const disconnect = useCallback(() => {
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+    }
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+    }
+    setTwinStatus('disconnected');
+    if (onLog) onLog(`⚪ [DIGITAL TWIN]: Desconectado do hardware físico.`);
+  }, [onLog]);
+
+  const sendActuatorCommand = useCallback((pin, value, mode = 'pwm') => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      const payload = {
+        type: 'twin:actuator_command',
+        pin: Number(pin),
+        value: Number(value),
+        mode: mode,
+        timestamp: Date.now()
+      };
+      wsRef.current.send(JSON.stringify(payload));
+    }
+  }, []);
+
+  // Monitor de Fail-Safe: Se passar mais de 3000ms sem sinal, marca como desconectado (P-7)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (twinStatus === 'connected') {
+        const elapsed = Date.now() - lastHeartbeatRef.current;
+        if (elapsed > 3000) {
+          setTwinStatus('disconnected');
+          if (onLog) onLog(`🔴 [DIGITAL TWIN]: Perda de sinal do hardware (> 3s). Revertendo para simulação local.`);
+          if (wsRef.current) {
+            wsRef.current.close();
+          }
+        } else if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+          // Envia ping de heartbeat
+          wsRef.current.send(JSON.stringify({ type: 'twin:ping', timestamp: Date.now() }));
+        }
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [twinStatus, onLog]);
+
+  useEffect(() => {
+    return () => {
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
+  }, []);
+
+  return {
+    twinStatus,
+    lastReading,
+    deviceInfo,
+    connect,
+    disconnect,
+    sendActuatorCommand
+  };
+};
+
+export default useDigitalTwin;

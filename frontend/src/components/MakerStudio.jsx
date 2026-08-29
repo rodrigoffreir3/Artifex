@@ -28,6 +28,7 @@ import CommissionModal from './CommissionModal';
 
 import { useMakerStore } from '../store/useMakerStore';
 import { usePyodide } from '../hooks/usePyodide';
+import { useDigitalTwin } from '../hooks/useDigitalTwin';
 import { transpileEventsToPython } from '../utils/eventCodegen';
 import { checkElectricalFaults } from '../utils/electricalUtils';
 
@@ -210,6 +211,16 @@ while True:
     pyodide.injectSignal(pin, value);
     sendDigitalSignal(pin, value);
   }, [pyodide, sendDigitalSignal]);
+
+  // Digital Twin Bidirecional (SPEC-018)
+  const handleDigitalTwinSensorReport = useCallback((pin, value) => {
+    localSendAnalogSignal(pin, value);
+  }, [localSendAnalogSignal]);
+
+  const digitalTwin = useDigitalTwin({
+    onSensorReport: handleDigitalTwinSensorReport,
+    onLog: (msg) => setLogs(prev => [...prev, msg])
+  });
 
   // Carrega a lista de projetos do usuário autenticado (SPEC-006)
   useEffect(() => {
@@ -402,6 +413,8 @@ while True:
         myProjects={myProjects}
         isSimulating={isSimulating}
         pyodideStatus={pyodide.status}
+        twinStatus={digitalTwin.twinStatus}
+        handleToggleTwin={() => digitalTwin.twinStatus === 'connected' ? digitalTwin.disconnect() : digitalTwin.connect()}
         activeTab={activeTab}
         openTab={openTab}
         handleClear={handleClear}
