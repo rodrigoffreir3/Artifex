@@ -1,6 +1,9 @@
 import os
 import zipfile
-from simulation_gateway import db, app, Component, Project
+try:
+    from brain.simulation_gateway import db, app, Component, Project
+except ImportError:
+    from simulation_gateway import db, app, Component, Project
 from models import User
 
 def seed_curated_database():
@@ -438,8 +441,10 @@ def seed_curated_database():
         Project.query.delete()
         User.query.delete()
 
-        # Criar usuário admin padrão
-        admin_user = User(username="admin", password="password123", email="admin@makerlab.local")
+        # Criar usuário admin padrão com senha hasheada com bcrypt
+        import bcrypt
+        hashed_password = bcrypt.hashpw("password123".encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+        admin_user = User(username="admin", password=hashed_password, email="admin@makerlab.local")
         db.session.add(admin_user)
         db.session.flush()
 

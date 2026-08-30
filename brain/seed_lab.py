@@ -1,4 +1,8 @@
-from simulation_gateway import db, app, Component, Project
+import bcrypt
+try:
+    from brain.simulation_gateway import db, app, Component, Project
+except ImportError:
+    from simulation_gateway import db, app, Component, Project
 from models import User
 
 def seed_database():
@@ -10,8 +14,9 @@ def seed_database():
         Project.query.delete()
         User.query.delete()
 
-        # Cria usuário admin padrão
-        user = User(username="admin", password="password123")
+        # Cria usuário admin padrão com senha hasheada com bcrypt
+        hashed_password = bcrypt.hashpw("password123".encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+        user = User(username="admin", password=hashed_password, email="admin@makerlab.local")
         db.session.add(user)
         db.session.flush() # Gera o ID do usuário
 

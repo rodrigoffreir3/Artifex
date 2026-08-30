@@ -21,7 +21,7 @@ function lineIntersection(p1, p2, p3, p4) {
   return null;
 }
 
-const PhysicsArena = ({ nodes = [] }) => {
+const PhysicsArena = ({ nodes = [], onSensorDistanceChange }) => {
   const sceneRef = useRef(null);
   const engineRef = useRef(null);
   const renderRef = useRef(null);
@@ -36,6 +36,11 @@ const PhysicsArena = ({ nodes = [] }) => {
   // Refs de rede para controlar a telemetria WebSocket (Prevenção de sobrecarga no Go/Python)
   const lastSentTimeRef = useRef(0);
   const lastSentValueRef = useRef(0);
+  const onSensorDistanceChangeRef = useRef(onSensorDistanceChange);
+
+  useEffect(() => {
+    onSensorDistanceChangeRef.current = onSensorDistanceChange;
+  }, [onSensorDistanceChange]);
 
   // Determina se o sensor HC-SR04 está de fato montado na bancada e íntegro (SPEC-004)
   const isSensorActive = nodes.some(node => {
@@ -184,7 +189,11 @@ const PhysicsArena = ({ nodes = [] }) => {
         const diff = Math.abs(distanceValue - lastSentValueRef.current);
         if (diff > 0.4) {
           if (isSensorActive) {
-            useMakerStore.getState().sendAnalogSignal(11, parseFloat(distanceValue.toFixed(1)));
+            const cleanVal = parseFloat(distanceValue.toFixed(1));
+            if (onSensorDistanceChangeRef.current) {
+              onSensorDistanceChangeRef.current(cleanVal);
+            }
+            useMakerStore.getState().sendAnalogSignal(11, cleanVal);
           }
           lastSentTimeRef.current = now;
           lastSentValueRef.current = distanceValue;

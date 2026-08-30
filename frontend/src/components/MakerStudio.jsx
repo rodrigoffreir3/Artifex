@@ -507,7 +507,10 @@ while True:
               }
               arena2dContent={
                 <div className="w-full h-full z-10 bg-slate-950">
-                  <PhysicsArena nodes={nodes} />
+                  <PhysicsArena 
+                    nodes={nodes} 
+                    onSensorDistanceChange={(val) => localSendAnalogSignal(11, val)}
+                  />
                 </div>
               }
               arena3dContent={
