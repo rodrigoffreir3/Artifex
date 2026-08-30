@@ -140,6 +140,7 @@ while True:
   }, [logs]);
 
   const pinStateRef = useRef({});
+  const digitalTwinRef = useRef(null);
 
   const handlePyodideResult = useCallback(({ output, actions, isRealtime }) => {
     if (output && output.length > 0) {
@@ -149,6 +150,12 @@ while True:
     if (actions && actions.length > 0) {
       actions.forEach(action => {
         const { type, pin, value } = action;
+
+        // Disparo para o atuador físico real via Digital Twin (SPEC-018-FIX Item 1)
+        if (digitalTwinRef.current && digitalTwinRef.current.twinStatus === 'connected') {
+          const mode = type === 'D' ? 'digital' : 'pwm';
+          digitalTwinRef.current.sendActuatorCommand(pin, value, mode);
+        }
 
         if (type === 'D') {
           const isHigh = value === 1;
@@ -221,6 +228,10 @@ while True:
     onSensorReport: handleDigitalTwinSensorReport,
     onLog: (msg) => setLogs(prev => [...prev, msg])
   });
+
+  useEffect(() => {
+    digitalTwinRef.current = digitalTwin;
+  }, [digitalTwin]);
 
   // Carrega a lista de projetos do usuário autenticado (SPEC-006)
   useEffect(() => {

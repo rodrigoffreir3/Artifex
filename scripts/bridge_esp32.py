@@ -47,7 +47,13 @@ async def handle_websocket_client(websocket):
                     await websocket.send(json.dumps({"type": "twin:pong", "timestamp": int(time.time() * 1000)}))
 
                 elif msg_type == "twin:actuator_command":
-                    # Envia comando de atuador para a porta serial do ESP32
+                    pin = data.get("pin")
+                    value = data.get("value")
+                    mode = data.get("mode")
+                    if not isinstance(pin, (int, float)) or not isinstance(value, (int, float)) or mode not in ("pwm", "digital"):
+                        print(f"⚠️ [TWIN-BRIDGE]: comando rejeitado (fail closed) — payload inválido: {data}")
+                        continue
+                    # Envia comando de atuador validado para a porta serial do ESP32
                     if ESP32_SERIAL and ESP32_SERIAL.is_open:
                         payload = json.dumps(data) + "\n"
                         ESP32_SERIAL.write(payload.encode('utf-8'))

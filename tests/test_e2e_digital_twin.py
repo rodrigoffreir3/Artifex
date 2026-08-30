@@ -1,6 +1,7 @@
 import json
 import asyncio
 import pytest
+from unittest.mock import MagicMock, patch
 
 try:
     import websockets
@@ -18,7 +19,7 @@ def test_e2e_digital_twin_websocket_protocol():
     3. Recebe mensagem inicial twin:status
     4. Envia ping e recebe twin:pong
     5. Dispara broadcast de sensor_report (pino 11, dist 24.5cm)
-    6. Envia comando de atuador (motor PWM pino 9, 200)
+    6. Envia comando de atuador (motor PWM pino 9, 200) e verifica chamada em ESP32_SERIAL.write
     """
     async def run_test():
         async def mock_handler(ws):
@@ -58,15 +59,22 @@ def test_e2e_digital_twin_websocket_protocol():
                 assert msg_sensor["pin"] == 11
                 assert msg_sensor["value"] == 24.5
 
-                # 4. Envia comando de atuador do estúdio para o hardware
+                # 4. Envia comando de atuador do estúdio para o hardware com mock de serial e asserção real
                 actuator_cmd = {
                     "type": "twin:actuator_command",
                     "pin": 9,
                     "value": 200,
                     "mode": "pwm"
                 }
-                await client_ws.send(json.dumps(actuator_cmd))
-                await asyncio.sleep(0.05)
+
+                with patch('scripts.bridge_esp32.ESP32_SERIAL') as mock_serial:
+                    mock_serial.is_open = True
+                    await client_ws.send(json.dumps(actuator_cmd))
+                    await asyncio.sleep(0.05)
+                    mock_serial.write.assert_called_once()
+                    written = json.loads(mock_serial.write.call_args[0][0].decode('utf-8').strip())
+                    assert written['pin'] == 9
+                    assert written['value'] == 200
 
         finally:
             server.close()

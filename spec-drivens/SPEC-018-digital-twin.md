@@ -1,7 +1,7 @@
 # SPEC-018 — Digital Twin Bidirecional (Hardware Físico ⇄ Simulação Virtual)
 
-> **Status**: ✅ CONCLUÍDA
-> **Evidência**: Implementado em `scripts/bridge_esp32.py`, `commissioning/targets/esp32_twin_firmware.py`, `frontend/src/hooks/useDigitalTwin.js`, `frontend/src/components/Toolbar.jsx`, `frontend/src/components/MakerStudio.jsx` e `frontend/src/components/PhysicsArena.jsx`.
+> **Status**: ✅ CONCLUÍDA (corrigida em SPEC-018-FIX após auditoria adversarial)
+> **Evidência**: Implementado em `scripts/bridge_esp32.py`, `commissioning/targets/esp32_twin_firmware.py` (com `select.poll` e fail closed), `frontend/src/hooks/useDigitalTwin.js`, `frontend/src/components/Toolbar.jsx`, `frontend/src/components/MakerStudio.jsx` e `frontend/src/components/PhysicsArena.jsx`.
 > **Prioridade**: P0 — Pilar central da plataforma de referência (IA física / robótica educacional)
 > **Branch**: `spec/018-digital-twin`
 > **Princípios em foco**: P-1, P-3, P-4, P-5, P-7, P-8
@@ -63,8 +63,17 @@ O **Digital Twin Bidirecional (SPEC-018)** fecha o ciclo contínuo em tempo real
 ## 4. Definição de Pronto
 
 - [x] Script de ponte serial local `scripts/bridge_esp32.py`
-- [x] Firmware MicroPython `commissioning/targets/esp32_twin_firmware.py`
+- [x] Firmware MicroPython `commissioning/targets/esp32_twin_firmware.py` com `select.poll`
 - [x] Hook React `useDigitalTwin.js` com detecção de perda de sinal < 3s
 - [x] Badge visual de status do Digital Twin no `Toolbar.jsx`
 - [x] Integração bidirecional com a Arena 2D e Pyodide
-- [x] Suíte de testes passando 100%
+- [x] Suíte de testes com mocks reais e fail-safe passando 100%
+
+---
+
+## 5. Histórico de Correção (SPEC-018-FIX)
+
+- **Item 1 (Simulação $\rightarrow$ Atuador Físico):** Conectado `sendActuatorCommand` em `MakerStudio.jsx` para despachar todas as saídas simuladas de atuadores (PWM e digital) para a placa física. Firmware MicroPython atualizado com `select.poll(0)` não-bloqueante no `main()`.
+- **Item 2 (Testes Reais de Comportamento):** Reescrevemos `digitalTwin.test.js` com `renderHook` e mock de WebSocket real testando abertura, envio de comando de atuador, recepção de telemetria e timer de fail-safe de 3s. No teste E2E Python (`test_e2e_digital_twin.py`), adicionamos mock de `serial.Serial` com asserção real de escrita serial.
+- **Item 3 (Validação de Borda Fail-Closed):** Clamping e verificação de tipos numéricos finitos em `useDigitalTwin.js`, verificação de tipos e modo em `bridge_esp32.py`, e bloqueio fail-closed de pinos fora de `_PIN_MAP` no firmware do ESP32.
+- **Item 4 (Erros Propagados P-7):** Removidos `except: pass` do firmware. Leituras inválidas de sensor geram `twin:sensor_error` visível no Terminal do usuário em vez de zeros falsos.

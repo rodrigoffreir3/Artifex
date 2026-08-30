@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 /**
- * Hook para gerenciar a conexão do Digital Twin Bidirecional (SPEC-018)
+ * Hook para gerenciar a conexão do Digital Twin Bidirecional (SPEC-018 & SPEC-018-FIX)
  * Conecta via WebSocket local com o bridge_esp32 e roteia sinais de hardware em tempo real.
  */
 export const useDigitalTwin = ({ onSensorReport, onLog }) => {
@@ -43,6 +43,12 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
             if (onSensorReport && typeof data.pin === 'number' && typeof data.value === 'number') {
               onSensorReport(data.pin, data.value);
             }
+          } else if (data.type === 'twin:sensor_error' || data.type === 'twin:error') {
+            if (onLog) {
+              const pinInfo = data.pin !== undefined ? ` (pino ${data.pin})` : '';
+              const msgInfo = data.message ? `: ${data.message}` : '';
+              onLog(`⚠️ [DIGITAL TWIN]: Erro de leitura de sensor físico${pinInfo}${msgInfo}`);
+            }
           }
         } catch (e) {
           console.error("Erro ao processar telemetria do Digital Twin:", e);
@@ -80,11 +86,18 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
   }, [onLog]);
 
   const sendActuatorCommand = useCallback((pin, value, mode = 'pwm') => {
+    const p = Number(pin);
+    const v = Number(value);
+    if (!Number.isFinite(p) || !Number.isFinite(v)) {
+      console.error(`[DIGITAL TWIN]: comando rejeitado — pin ou value inválido (pin=${pin}, value=${value})`);
+      return;
+    }
+    const clampedValue = mode === 'pwm' ? Math.max(0, Math.min(255, v)) : (v ? 1 : 0);
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       const payload = {
         type: 'twin:actuator_command',
-        pin: Number(pin),
-        value: Number(value),
+        pin: p,
+        value: clampedValue,
         mode: mode,
         timestamp: Date.now()
       };
@@ -97,7 +110,7 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
     const interval = setInterval(() => {
       if (twinStatus === 'connected') {
         const elapsed = Date.now() - lastHeartbeatRef.current;
-        if (elapsed > 3000) {
+        if (elapsed >= 3000) {
           setTwinStatus('disconnected');
           if (onLog) onLog(`🔴 [DIGITAL TWIN]: Perda de sinal do hardware (> 3s). Revertendo para simulação local.`);
           if (wsRef.current) {
