@@ -38,13 +38,15 @@ def client():
             db.session.add(proj)
             db.session.commit()
 
-        # Tokens
+        # IDs e Tokens
+        user_id = user.id
+        proj_id = proj.id
         token = create_token(user.id)
         other_token = create_token(other_user.id)
 
     with app.test_client() as client:
-        client.user_id = user.id
-        client.proj_id = proj.id
+        client.user_id = user_id
+        client.proj_id = proj_id
         client.token = token
         client.other_token = other_token
         yield client
