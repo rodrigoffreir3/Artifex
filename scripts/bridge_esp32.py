@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Maker Lab / CreareLabs — Ponte Serial/WebSocket para Digital Twin (SPEC-018)
-Conecta a porta USB Serial do ESP32 ao navegador via WebSocket local.
+Maker Lab / CreareLabs — Ponte Serial/WebSocket para Digital Twin (SPEC-018 & SPEC-022)
+Conecta a porta USB Serial do ESP32 ao navegador via WebSocket local e classifica o estado físico do robô.
 """
 
 import sys
@@ -10,6 +10,14 @@ import json
 import time
 import asyncio
 import argparse
+from pathlib import Path
+
+# Adiciona a raiz do projeto ao path para importar commissioning.state_classifier
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from commissioning.state_classifier import StateClassifier
 
 try:
     import websockets
@@ -24,16 +32,18 @@ except ImportError:
 
 CONNECTED_CLIENTS = set()
 ESP32_SERIAL = None
+STATE_CLASSIFIER = StateClassifier()
 
 async def handle_websocket_client(websocket):
     CONNECTED_CLIENTS.add(websocket)
     print(f"🔌 [TWIN-BRIDGE]: Cliente Web conectado ({len(CONNECTED_CLIENTS)} ativos)")
     
-    # Envia status inicial
+    # Envia status inicial com estado físico atual
     await websocket.send(json.dumps({
         "type": "twin:status",
         "status": "connected",
         "device": "ESP32",
+        "physical_state": STATE_CLASSIFIER.current_state,
         "timestamp": int(time.time() * 1000)
     }))
 
@@ -53,6 +63,12 @@ async def handle_websocket_client(websocket):
                     if not isinstance(pin, (int, float)) or not isinstance(value, (int, float)) or mode not in ("pwm", "digital"):
                         print(f"⚠️ [TWIN-BRIDGE]: comando rejeitado (fail closed) — payload inválido: {data}")
                         continue
+
+                    # Atualiza o classificador de estado físico (SPEC-022 RF-1/RF-2)
+                    ev = STATE_CLASSIFIER.on_actuator_command()
+                    if ev:
+                        await broadcast_to_clients(ev)
+
                     # Envia comando de atuador validado para a porta serial do ESP32
                     if ESP32_SERIAL and ESP32_SERIAL.is_open:
                         payload = json.dumps(data) + "\n"
@@ -73,12 +89,23 @@ async def broadcast_to_clients(data_dict):
         return
     msg = json.dumps(data_dict)
     disconnected = set()
-    for ws in CONNECTED_CLIENTS:
+    for ws in list(CONNECTED_CLIENTS):
         try:
             await ws.send(msg)
         except Exception:
             disconnected.add(ws)
     CONNECTED_CLIENTS.difference_update(disconnected)
+
+async def state_monitor_loop():
+    """Monitora periodicamente transições de estado por inatividade (moving -> idle) (SPEC-022 RF-1/RF-2)."""
+    while True:
+        try:
+            ev = STATE_CLASSIFIER.update()
+            if ev:
+                await broadcast_to_clients(ev)
+        except Exception as e:
+            print(f"⚠️ [TWIN-BRIDGE]: Erro no loop do classificador de estado: {e}")
+        await asyncio.sleep(0.02)
 
 async def serial_reader_loop(port_name, baudrate=115200, simulate=False):
     global ESP32_SERIAL
@@ -114,6 +141,9 @@ async def serial_reader_loop(port_name, baudrate=115200, simulate=False):
                 print(f"🔄 Conectando à porta serial {port_name} ({baudrate} bps)...")
                 ESP32_SERIAL = serial.Serial(port_name, baudrate=baudrate, timeout=0.1)
                 print(f"✅ Conectado ao ESP32 na porta {port_name}!")
+                ev = STATE_CLASSIFIER.on_connect()
+                if ev:
+                    await broadcast_to_clients(ev)
 
             line = ESP32_SERIAL.readline().decode('utf-8', errors='ignore').strip()
             if line:
@@ -136,6 +166,12 @@ async def serial_reader_loop(port_name, baudrate=115200, simulate=False):
                 except Exception:
                     pass
                 ESP32_SERIAL = None
+            
+            # Notifica desconexão para o classificador de estado (RF-3 - P-7)
+            ev = STATE_CLASSIFIER.on_disconnect()
+            if ev:
+                await broadcast_to_clients(ev)
+
             await asyncio.sleep(2)
 
 def autodetect_port():
@@ -152,7 +188,7 @@ def autodetect_port():
 
 async def main_async(port, ws_port, simulate):
     print("=" * 65)
-    print("🤖 CreareLabs / Maker Lab — Ponte Digital Twin ESP32 (SPEC-018)")
+    print("🤖 CreareLabs / Maker Lab — Ponte Digital Twin ESP32 (SPEC-018 & SPEC-022)")
     print("=" * 65)
     print(f"🌐 Servidor WebSocket escutando em ws://localhost:{ws_port}")
     if simulate:
@@ -168,10 +204,11 @@ async def main_async(port, ws_port, simulate):
     # Inicia servidor WebSocket
     ws_server = await websockets.serve(handle_websocket_client, "localhost", ws_port)
 
-    # Inicia loop de leitura serial / simulador
+    # Inicia loop de leitura serial / simulador e loop do classificador de estado
     serial_task = asyncio.create_task(serial_reader_loop(port, simulate=simulate))
+    state_task = asyncio.create_task(state_monitor_loop())
 
-    await asyncio.gather(ws_server.wait_closed(), serial_task)
+    await asyncio.gather(ws_server.wait_closed(), serial_task, state_task)
 
 def main():
     parser = argparse.ArgumentParser(description="Ponte Serial/WebSocket para Digital Twin ESP32")

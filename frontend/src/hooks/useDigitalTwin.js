@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 /**
- * Hook para gerenciar a conexão do Digital Twin Bidirecional (SPEC-018 & SPEC-018-FIX)
- * Conecta via WebSocket local com o bridge_esp32 e roteia sinais de hardware em tempo real.
+ * Hook para gerenciar a conexão do Digital Twin Bidirecional (SPEC-018, SPEC-018-FIX & SPEC-022)
+ * Conecta via WebSocket local com o bridge_esp32, roteia sinais em tempo real e monitora o estado físico.
  */
 export const useDigitalTwin = ({ onSensorReport, onLog }) => {
   const [twinStatus, setTwinStatus] = useState('disconnected'); // 'disconnected' | 'connecting' | 'connected'
+  const [physicalState, setPhysicalState] = useState('unknown'); // 'idle' | 'moving' | 'unknown' (SPEC-022)
   const [lastReading, setLastReading] = useState(null);
   const [deviceInfo, setDeviceInfo] = useState(null);
   
@@ -27,6 +28,7 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
 
       ws.onopen = () => {
         setTwinStatus('connected');
+        setPhysicalState('idle');
         lastHeartbeatRef.current = Date.now();
         if (onLog) onLog(`🟢 [DIGITAL TWIN]: Hardware físico conectado e sincronizado!`);
       };
@@ -38,6 +40,11 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
 
           if (data.type === 'twin:status') {
             setDeviceInfo(data);
+            if (data.physical_state) {
+              setPhysicalState(data.physical_state);
+            }
+          } else if (data.type === 'twin:physical_state') {
+            setPhysicalState(data.state || 'unknown');
           } else if (data.type === 'twin:sensor_report') {
             setLastReading(data);
             if (onSensorReport && typeof data.pin === 'number' && typeof data.value === 'number') {
@@ -57,11 +64,13 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
 
       ws.onclose = () => {
         setTwinStatus('disconnected');
+        setPhysicalState('unknown');
         wsRef.current = null;
       };
 
       ws.onerror = () => {
         setTwinStatus('disconnected');
+        setPhysicalState('unknown');
         if (wsRef.current) {
           wsRef.current.close();
         }
@@ -69,6 +78,7 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
 
     } catch (e) {
       setTwinStatus('disconnected');
+      setPhysicalState('unknown');
       console.error("Falha ao criar WebSocket do Digital Twin:", e);
     }
   }, [onSensorReport, onLog]);
@@ -82,6 +92,7 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
       wsRef.current = null;
     }
     setTwinStatus('disconnected');
+    setPhysicalState('unknown');
     if (onLog) onLog(`⚪ [DIGITAL TWIN]: Desconectado do hardware físico.`);
   }, [onLog]);
 
@@ -112,6 +123,7 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
         const elapsed = Date.now() - lastHeartbeatRef.current;
         if (elapsed >= 3000) {
           setTwinStatus('disconnected');
+          setPhysicalState('unknown');
           if (onLog) onLog(`🔴 [DIGITAL TWIN]: Perda de sinal do hardware (> 3s). Revertendo para simulação local.`);
           if (wsRef.current) {
             wsRef.current.close();
@@ -136,6 +148,7 @@ export const useDigitalTwin = ({ onSensorReport, onLog }) => {
 
   return {
     twinStatus,
+    physicalState,
     lastReading,
     deviceInfo,
     connect,

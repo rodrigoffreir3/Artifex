@@ -8,3 +8,4 @@ prints_debug/
 codigo_reutilizavel/__pycache__/
 .env
 .env.*
+runtime/*.csv
