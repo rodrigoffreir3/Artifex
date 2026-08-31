@@ -30,6 +30,7 @@ export const Toolbar = ({
   isSimulating,
   pyodideStatus,
   twinStatus,
+  physicalState = 'unknown',
   handleToggleTwin,
   activeTab,
   openTab,
@@ -136,7 +137,13 @@ export const Toolbar = ({
           }
         >
           <Radio size={14} className={twinStatus === 'connected' ? 'text-emerald-400' : 'text-slate-400'} />
-          <span>{twinStatus === 'connected' ? 'Twin Online' : twinStatus === 'connecting' ? 'Conectando...' : 'Twin Offline'}</span>
+          <span>
+            {twinStatus === 'connected'
+              ? `Twin Online (${physicalState.toUpperCase()})`
+              : twinStatus === 'connecting'
+              ? 'Conectando...'
+              : 'Twin Offline'}
+          </span>
         </button>
 
         <button 

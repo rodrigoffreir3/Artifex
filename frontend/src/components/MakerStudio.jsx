@@ -425,6 +425,7 @@ while True:
         isSimulating={isSimulating}
         pyodideStatus={pyodide.status}
         twinStatus={digitalTwin.twinStatus}
+        physicalState={digitalTwin.physicalState}
         handleToggleTwin={() => digitalTwin.twinStatus === 'connected' ? digitalTwin.disconnect() : digitalTwin.connect()}
         activeTab={activeTab}
         openTab={openTab}
