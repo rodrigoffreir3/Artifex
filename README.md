@@ -1,7 +1,9 @@
-# 🤖 CreareLabs (Maker Lab Studio)
+# 🤖 Artifex
 
 > **Plataforma Educacional de Referência em Simulação de Robótica, IA Física e Hardware Físico**  
 > *Do primeiro circuito virtual até a placa física real em segundos.*
+>
+> Nome anterior do projeto: Maker Lab / CreareLabs. O nome oficial agora é **Artifex**.
 
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](https://opensource.org/licenses/MPL-2.0)
 [![Python: 3.11+](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
@@ -10,9 +12,9 @@
 
 ---
 
-## 🌟 O que é o CreareLabs?
+## 🌟 O que é o Artifex?
 
-O **CreareLabs** é a primeira plataforma educacional que **fecha o ciclo completo da simulação ao hardware real**:
+O **Artifex** é a primeira plataforma educacional que **fecha o ciclo completo da simulação ao hardware real**:
 1. **Bancada Interativa**: Conecte sensores (LDR, PIR, DHT11, Ultrassônico) e atuadores (LED, Motores DC, Servos, Buzzer) em uma bancada estilo nó visual (React Flow).
 2. **Programação Dupla**:
    - **Folha de Eventos Visual**: Lógica estilo Construct 3 (SE tal sensor ler X $\rightarrow$ ENTÃO execute Y) para iniciantes.

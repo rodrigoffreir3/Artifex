@@ -18,7 +18,7 @@ export const TabBar = ({ openTabs, activeTab, onSelectTab, onCloseTab, onAddTab 
         <TabAddMenu openTabs={openTabs} onAdd={onAddTab} />
       </div>
       <div className="px-4 text-[8px] font-mono text-slate-600 uppercase font-black tracking-widest hidden sm:block">
-        Maker Lab v3
+        Artifex v3
       </div>
     </div>
   );

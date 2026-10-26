@@ -57,7 +57,7 @@ def test_esp32_shim_pin_safety_and_aliases():
         assert _validate_safe_pin(18) == 18
         assert _validate_safe_pin(34) == 34
 
-        # 2. Testa aliases automáticos do Maker Lab (9, 10, 11 mapeiam para pinos seguros)
+        # 2. Testa aliases automáticos do Artifex (9, 10, 11 mapeiam para pinos seguros)
         assert _validate_safe_pin(9) == 18   # Motor Esq mapeia para GPIO 18
         assert _validate_safe_pin(10) == 19  # Motor Dir mapeia para GPIO 19
         assert _validate_safe_pin(11) == 34  # Sensor mapeia para GPIO 34 (ADC)

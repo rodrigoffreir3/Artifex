@@ -1,4 +1,4 @@
-# Maker Lab — Spec Pack v3
+# Artifex — Spec Pack v3
 
 Contexto: ferramenta **pessoal** do Rodrigo (uso próprio, não comercial por
 enquanto). Foco real: peças de robótica para impressão 3D (Bambu Lab A1) +
@@ -84,7 +84,7 @@ São vinculantes. "Viola P-4" é motivo suficiente para rejeitar um PR.
   custo operacional zero é requisito).
 - Nova frente: **Arena 3D** (SPEC-015) — validação de footprint de
   componentes contra chassi STL importado, para o uso real com a Bambu A1.
-  Decisão explícita (D-010): o Maker Lab **não modela** geometria, só
+  Decisão explícita (D-010): o Artifex **não modela** geometria, só
   **valida**. Motor de CAD próprio foi avaliado e descartado por P-6.
 - Nova frente: **Workspace com abas** (SPEC-016), estilo Construct 3 —
   Bancada, Arena 2D, Arena 3D, Folha de Eventos e Editor cada um em aba,
@@ -92,3 +92,7 @@ São vinculantes. "Viola P-4" é motivo suficiente para rejeitar um PR.
   cortado do escopo desta rodada (SPEC-017, backlog).
 - Todas as SPECs de código foram revisadas para citar explicitamente qual
   dos 8 princípios cada decisão técnica atende.
+
+---
+
+**Nota de nome:** o projeto passou a se chamar **Artifex**. Os documentos `SPEC-*` e os registros em `docs/adr/` preservam o nome da época (Maker Lab / CreareLabs) de propósito, como registro histórico.

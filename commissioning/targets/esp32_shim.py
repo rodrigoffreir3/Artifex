@@ -1,4 +1,4 @@
-# Shim de compatibilidade Maker Lab -> ESP32 (MicroPython)
+# Shim de compatibilidade Artifex -> ESP32 (MicroPython)
 # SPEC-019: Contrato imutavel de compatibilidade de hardware
 
 from machine import Pin as _Pin, PWM as _PWM, ADC as _ADC
@@ -9,7 +9,7 @@ _pins_in = {}
 _pwms = {}
 _adcs = {}
 
-# Mapeamento transparente de pinos padrao do simulador Maker Lab para pinos seguros do ESP32
+# Mapeamento transparente de pinos padrao do simulador Artifex para pinos seguros do ESP32
 # Permite que projetos criados na bancada virtual funcionem no ESP32 fisico sem alteracao
 _PIN_ALIASES = {
     9: 18,   # Motor Esquerdo (RPi 9 -> ESP32 GPIO 18 PWM)
@@ -59,7 +59,7 @@ def analogRead(pin):
         adc.atten(_ADC.ATTN_11DB)   # Faixa completa ~0-3.3V
         _adcs[p] = adc
     # Normalizacao de escala (RF-1 Decisao A): Converte o ADC nativo de 12-bits do ESP32 (0..4095)
-    # para a faixa padrao de 10-bits do simulador Maker Lab (0..1023)
+    # para a faixa padrao de 10-bits do simulador Artifex (0..1023)
     raw_val = _adcs[p].read()
     return float(raw_val) / 4095.0 * 1023.0
 

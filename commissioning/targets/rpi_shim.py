@@ -1,4 +1,4 @@
-# Shim de compatibilidade Maker Lab -> Raspberry Pi (CPython / RPi.GPIO)
+# Shim de compatibilidade Artifex -> Raspberry Pi (CPython / RPi.GPIO)
 # SPEC-019: Contrato imutavel de compatibilidade de hardware
 
 import RPi.GPIO as _RPi

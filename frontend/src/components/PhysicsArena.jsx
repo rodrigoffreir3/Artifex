@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
 import { useMakerStore } from '../store/useMakerStore';
-import { mapPwmToForce } from '../utils/physicsUtils';
+import { motorsToForces } from '../utils/physicsUtils';
 
 // Algoritmo matemático para intersecção de dois segmentos de reta (Raycasting preciso)
 function lineIntersection(p1, p2, p3, p4) {
@@ -49,12 +49,11 @@ const PhysicsArena = ({ nodes = [], onSensorDistanceChange }) => {
   });
 
   useEffect(() => {
-    // 1. Inscrição nas alterações de velocidade dos motores no Zustand
+    // 1. Parte do estado atual dos motores (o PWM pode ter sido ligado antes de esta aba abrir)
+    //    e acompanha as alterações seguintes no Zustand
+    currentForcesRef.current = motorsToForces(useMakerStore.getState().motors);
     const unsubscribe = useMakerStore.subscribe((state) => {
-      currentForcesRef.current = {
-        left: mapPwmToForce(state.motors.left),
-        right: mapPwmToForce(state.motors.right),
-      };
+      currentForcesRef.current = motorsToForces(state.motors);
     });
 
     // 2. Inicialização da Engine de Física
@@ -248,7 +247,9 @@ const PhysicsArena = ({ nodes = [], onSensorDistanceChange }) => {
       render.context = null;
       render.textures = {};
     };
-  }, [nodes, isSensorActive]); // Re-liga o Matter loop quando os nós da bancada mudam de status ou presença
+  // Só recria a física quando o sensor aparece ou some. Depender de `nodes` recriava a arena a cada piscada de LED
+  // durante a simulação e devolvia o robô ao ponto de partida, então ele nunca saía do lugar.
+  }, [isSensorActive]);
 
   return (
     <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 border-r border-slate-800 relative">

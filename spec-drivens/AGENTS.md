@@ -5,7 +5,7 @@ com agentes Gemini Antigravity neste repositório.
 
 ## Contexto do projeto (mudou em v3)
 
-**Maker Lab** é ferramenta **pessoal** do Rodrigo — não SaaS comercial.
+**Artifex** é ferramenta **pessoal** do Rodrigo — não SaaS comercial.
 Uso real: projetar peças de robótica para impressão 3D (Bambu Lab A1),
 programar a eletrônica, validar em simulação (2D e 3D), comissionar no
 hardware quando fizer sentido. Comercialização só se alguém pedir depois.

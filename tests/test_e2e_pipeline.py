@@ -31,7 +31,7 @@ def test_e2e_full_commissioning_lifecycle(client):
     # 1. Registro de usuário
     reg_res = client.post('/auth/register', json={
         "username": "e2e_maker",
-        "email": "e2e_maker@crearelabs.io",
+        "email": "e2e_maker@artifex.test",
         "password": "strongpassword123"
     })
     assert reg_res.status_code == 201

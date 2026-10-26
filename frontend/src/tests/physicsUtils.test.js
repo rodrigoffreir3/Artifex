@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapPwmToForce } from '../utils/physicsUtils';
+import { mapPwmToForce, motorsToForces } from '../utils/physicsUtils';
 
 describe('physicsUtils: mapPwmToForce', () => {
   const MAX_FORCE = 0.005;
@@ -24,5 +24,14 @@ describe('physicsUtils: mapPwmToForce', () => {
   it('should clamp extreme values to physical boundaries', () => {
     expect(mapPwmToForce(-550)).toBe(0);
     expect(mapPwmToForce(1000, MAX_FORCE)).toBe(MAX_FORCE);
+  });
+});
+
+describe('physicsUtils: motorsToForces', () => {
+  it('converte os dois motores e zera o que estiver ausente ou inválido', () => {
+    expect(motorsToForces({ left: 255, right: 0 })).toEqual({ left: 0.005, right: 0 });
+    expect(motorsToForces({ left: 180, right: 180 })).toEqual({ left: mapPwmToForce(180), right: mapPwmToForce(180) });
+    expect(motorsToForces(undefined)).toEqual({ left: 0, right: 0 });
+    expect(motorsToForces({ left: 'x', right: null })).toEqual({ left: 0, right: 0 });
   });
 });

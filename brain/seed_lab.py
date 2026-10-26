@@ -137,7 +137,7 @@ def seed_database():
             board_type="Raspberry Pi 4",
             circuit_data={"nodes": [], "edges": []},
             code_content=(
-                "# Maker Lab Studio - Script Inicial\n"
+                "# Artifex Studio - Script Inicial\n"
                 "import RPi.GPIO as GPIO\n"
                 "import time\n\n"
                 "PINO_MOTOR_ESQ = 9\n"

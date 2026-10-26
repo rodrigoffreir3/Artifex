@@ -50,7 +50,7 @@ export const MakerStudio = ({ token, username, onLogout }) => {
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [reactFlowInstance, setReactFlowInstance] = useState(null);
 
-  const defaultCode = `# Maker Lab Studio
+  const defaultCode = `# Artifex Studio
 import RPi.GPIO as GPIO
 import time
 
@@ -62,7 +62,7 @@ while True:
     time.sleep(0.1)`;
 
   const [code, setCode] = useState(defaultCode);
-  const [logs, setLogs] = useState(["[SISTEMA]: Inicializando Ambiente Maker Lab..."]);
+  const [logs, setLogs] = useState(["[SISTEMA]: Inicializando Ambiente Artifex..."]);
   const [isSimulating, setIsSimulating] = useState(false);
   const [isCommissionModalOpen, setIsCommissionModalOpen] = useState(false);
   const [selectedSensorNode, setSelectedSensorNode] = useState(null);
@@ -394,6 +394,9 @@ while True:
 
   const handleStop = () => {
     pyodide.stop();
+    // Parar a simulação desliga os motores: sem isto o robô seguia empurrado pelo último PWM
+    useMakerStore.getState().updateMotorState('left', 0);
+    useMakerStore.getState().updateMotorState('right', 0);
     setIsSimulating(false);
     setLogs(prev => [...prev, "[SISTEMA]: Simulação interrompida pelo usuário."]);
   };

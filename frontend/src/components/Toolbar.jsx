@@ -49,7 +49,7 @@ export const Toolbar = ({
       {/* Lado Esquerdo: Logo & Seletor de Projetos */}
       <div className="flex items-center gap-5">
         <h1 className="text-xl font-black text-white flex items-center gap-2 tracking-tighter">
-          MAKER<span className="text-emerald-500">LAB</span>
+          <span>ARTI<span className="text-emerald-500">FEX</span></span>
           <span className="px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded font-bold tracking-widest uppercase">Studio Premium</span>
         </h1>
 

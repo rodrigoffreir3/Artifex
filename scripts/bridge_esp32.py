@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Maker Lab / CreareLabs — Ponte Serial/WebSocket para Digital Twin (SPEC-018 & SPEC-022)
+Artifex — Ponte Serial/WebSocket para Digital Twin (SPEC-018 & SPEC-022)
 Conecta a porta USB Serial do ESP32 ao navegador via WebSocket local e classifica o estado físico do robô.
 """
 
@@ -188,7 +188,7 @@ def autodetect_port():
 
 async def main_async(port, ws_port, simulate):
     print("=" * 65)
-    print("🤖 CreareLabs / Maker Lab — Ponte Digital Twin ESP32 (SPEC-018 & SPEC-022)")
+    print("🤖 Artifex — Ponte Digital Twin ESP32 (SPEC-018 & SPEC-022)")
     print("=" * 65)
     print(f"🌐 Servidor WebSocket escutando em ws://localhost:{ws_port}")
     if simulate:

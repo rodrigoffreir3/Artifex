@@ -5,7 +5,7 @@ import json
 async def test_lab():
     uri = "ws://localhost:8080/ws/lab?id=1"
     async with websockets.connect(uri) as websocket:
-        print("✅ Conectado ao Maker Lab!")
+        print("✅ Conectado ao Artifex!")
         
         # Simula o envio de um comando de ligar um LED
         comando = {

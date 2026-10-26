@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Maker Lab PaaS — Utilitário de Gravação Física em ESP32 (SPEC-019)
+Artifex — Utilitário de Gravação Física em ESP32 (SPEC-019)
 Grava o código Python comissionado diretamente na memória flash do ESP32 via MicroPython e mpremote.
 """
 
@@ -31,7 +31,7 @@ def fetch_script_by_uuid(uuid_str, base_url="http://localhost:5000"):
     url = f"{base_url.rstrip('/')}/commission/script/{uuid_str}"
     print(f"📥 Buscando código comissionado em: {url}")
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'MakerLab-Flasher/1.0'})
+        req = urllib.request.Request(url, headers={'User-Agent': 'Artifex-Flasher/1.0'})
         with urllib.request.urlopen(req, timeout=10) as response:
             if response.status != 200:
                 print(f"❌ Erro HTTP {response.status} ao buscar script.")
@@ -39,14 +39,14 @@ def fetch_script_by_uuid(uuid_str, base_url="http://localhost:5000"):
             return response.read().decode('utf-8')
     except urllib.error.HTTPError as e:
         if e.code == 410:
-            print(f"❌ Script expirado (validade de 24 horas excedida). Por favor, comissione novamente no Maker Lab Studio.")
+            print(f"❌ Script expirado (validade de 24 horas excedida). Por favor, comissione novamente no Artifex Studio.")
         elif e.code == 404:
             print(f"❌ Script não encontrado com UUID: {uuid_str}")
         else:
             print(f"❌ Erro HTTP ao buscar script: {e}")
         sys.exit(1)
     except Exception as e:
-        print(f"❌ Falha de conexão com o servidor Maker Lab: {e}")
+        print(f"❌ Falha de conexão com o servidor Artifex: {e}")
         sys.exit(1)
 
 def flash_esp32(device_code, expected_sha, port=None):
@@ -109,12 +109,12 @@ def flash_esp32(device_code, expected_sha, port=None):
             os.unlink(tmp_path)
 
 def main():
-    parser = argparse.ArgumentParser(description="Gravação de código comissionado no ESP32 via MicroPython (Maker Lab PaaS)")
-    parser.add_argument('--uuid', help="UUID do script comissionado gerado pelo Maker Lab Studio")
-    parser.add_argument('--sha256', help="Hash SHA-256 de integridade gerado pelo Maker Lab")
+    parser = argparse.ArgumentParser(description="Gravação de código comissionado no ESP32 via MicroPython (Artifex)")
+    parser.add_argument('--uuid', help="UUID do script comissionado gerado pelo Artifex Studio")
+    parser.add_argument('--sha256', help="Hash SHA-256 de integridade gerado pelo Artifex")
     parser.add_argument('--file', help="Caminho para arquivo .py local para gravar diretamente")
     parser.add_argument('--port', help="Porta serial do ESP32 (ex: COM3, COM4 no Windows ou /dev/ttyUSB0 no Linux)")
-    parser.add_argument('--url', default="http://localhost:5000", help="URL do backend Maker Lab (default: http://localhost:5000)")
+    parser.add_argument('--url', default="http://localhost:5000", help="URL do backend Artifex (default: http://localhost:5000)")
 
     args = parser.parse_args()
 

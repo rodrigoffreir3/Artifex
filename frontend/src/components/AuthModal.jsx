@@ -38,7 +38,7 @@ export default function AuthModal({ onAuthSuccess }) {
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-8 shadow-2xl flex flex-col gap-6">
         <div className="text-center">
           <h2 className="text-2xl font-black text-white tracking-tight uppercase">
-            Maker<span className="text-emerald-500">Lab</span> PaaS
+            Arti<span className="text-emerald-500">fex</span>
           </h2>
           <p className="text-slate-400 text-xs mt-1">
             {isRegister ? 'Crie sua conta para começar' : 'Acesse sua bancada de simulação'}

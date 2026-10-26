@@ -31,4 +31,4 @@ def transpile(user_code: str, target: str) -> str:
     shim = shim_path.read_text(encoding='utf-8')
     cleaned = _strip_mock_imports(user_code)
     
-    return f"{shim}\n\n# --- CODIGO DO USUARIO (MAKER LAB) ---\n{cleaned}\n"
+    return f"{shim}\n\n# --- CODIGO DO USUARIO (ARTIFEX) ---\n{cleaned}\n"

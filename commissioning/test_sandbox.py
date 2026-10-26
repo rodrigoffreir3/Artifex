@@ -1,5 +1,5 @@
 """
-test_sandbox.py — Maker Lab PaaS
+test_sandbox.py — Artifex
 Testa o sandbox estático do Go disparando casos via WebSocket.
 
 Uso:
@@ -239,7 +239,7 @@ def run_case(case):
 
 def main():
     print("\n" + "=" * 60)
-    print("  MAKER LAB — SANDBOX ESTÁTICO — SUITE DE TESTES")
+    print("  ARTIFEX — SANDBOX ESTÁTICO — SUITE DE TESTES")
     print("=" * 60)
     print(f"  Target: {WS_URL}")
     print(f"  Casos:  {len(TEST_CASES)}")

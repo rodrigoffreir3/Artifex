@@ -1,5 +1,5 @@
 """
-Maker Lab / CreareLabs — Consciência de Estado Físico (State Classifier - SPEC-022)
+Artifex — Consciência de Estado Físico (State Classifier - SPEC-022)
 Classifica o estado físico do robô ('idle', 'moving', 'unknown') e registra transições em CSV estruturado.
 """
 

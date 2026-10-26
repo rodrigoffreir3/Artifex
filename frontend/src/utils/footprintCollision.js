@@ -1,4 +1,4 @@
-// Axis-Aligned Bounding Box (AABB) Collision detection for Maker Lab 3D
+// Axis-Aligned Bounding Box (AABB) Collision detection for Artifex 3D
 export const checkAABBCollision = (box1, box2) => {
   return (
     box1.minX <= box2.maxX &&

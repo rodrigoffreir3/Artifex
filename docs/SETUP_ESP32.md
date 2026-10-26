@@ -1,6 +1,6 @@
 # Guia de Comissionamento e Setup do ESP32 (SPEC-019)
 
-O **Maker Lab PaaS** fecha o ciclo entre a simulação virtual e o hardware físico. Este guia ensina como preparar o seu microcontrolador **ESP32** para receber códigos diretamente do Maker Lab Studio através do cabo USB Serial com um único clique.
+O **Artifex** fecha o ciclo entre a simulação virtual e o hardware físico. Este guia ensina como preparar o seu microcontrolador **ESP32** para receber códigos diretamente do Artifex Studio através do cabo USB Serial com um único clique.
 
 ---
 
@@ -33,9 +33,9 @@ pip install mpremote esptool
 
 ---
 
-## 🚀 3. Como Comissionar um Projeto do Maker Lab para o ESP32
+## 🚀 3. Como Comissionar um Projeto do Artifex para o ESP32
 
-1. No **Maker Lab Studio**, monte o seu circuito (ou use a Folha de Eventos / Editor Monaco).
+1. No **Artifex Studio**, monte o seu circuito (ou use a Folha de Eventos / Editor Monaco).
 2. Clique no botão azul **"🚀 COMISSIONAR"** na barra superior.
 3. Escolha o alvo **ESP32 (MicroPython)**.
 4. O sistema irá:

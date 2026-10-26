@@ -25,3 +25,15 @@ export const mapPwmToForce = (pwmValue, maxForce = 0.005) => {
   
   return Number(force.toFixed(5));
 };
+
+/**
+ * Converte o estado dos motores guardado no store (PWM esquerdo/direito) nas forças da física.
+ * A arena usa isto ao montar: sem isso ela ignora o PWM que já estava ligado antes de a aba abrir.
+ *
+ * @param {{left: number, right: number}} motors Estado atual dos motores (PWM 0-255).
+ * @returns {{left: number, right: number}} Forças prontas para o matter.js.
+ */
+export const motorsToForces = (motors) => ({
+  left: mapPwmToForce(motors?.left),
+  right: mapPwmToForce(motors?.right),
+});

@@ -11,7 +11,7 @@ except ImportError:
 
 def generate_secrets():
     print("=" * 60)
-    print("🔒 GERADOR DE SEGREDOS CRIPTOGRÁFICOS — MAKER LABS PAAS")
+    print("🔒 GERADOR DE SEGREDOS CRIPTOGRÁFICOS — ARTIFEX")
     print("Este utilitário gera credenciais seguras para o seu arquivo .env")
     print("=" * 60)
     
@@ -47,7 +47,7 @@ def generate_secrets():
     print("\nℹ️ Instruções para ativar o MFA/2FA do administrador:")
     if has_pyotp:
         totp = pyotp.TOTP(totp_secret)
-        provisioning_uri = totp.provisioning_uri(name="admin@makerlabs.paas", issuer_name="Maker Labs PaaS")
+        provisioning_uri = totp.provisioning_uri(name="admin@makerlabs.paas", issuer_name="Artifex")
         print(f"1. Escaneie este link URI em seu app Authenticator (Google/Authy) ou adicione a chave manualmente:")
         print(f"   Chave Manual: {totp_secret}")
         print(f"   Link de Provisionamento: {provisioning_uri}")

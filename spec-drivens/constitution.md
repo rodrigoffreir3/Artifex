@@ -1,4 +1,4 @@
-# Constituição do Maker Lab — v4
+# Constituição do Artifex — v4
 
 Documento **vinculante**. Toda decisão técnica responde primeiro a este texto.
 Conflito entre SPEC e constituição: a SPEC é inválida e precisa ser reescrita.
@@ -186,7 +186,7 @@ estado entre janelas — sem consumidor confirmado ainda). Fica registrado
 como SPEC-017 no backlog, não descartado.
 
 ### D-010 — Sem motor de CAD próprio
-O Maker Lab **não modela** geometria 3D. Ele **valida** geometria importada (STL)
+O Artifex **não modela** geometria 3D. Ele **valida** geometria importada (STL)
 contra footprints de componentes e **exporta** templates de furação.
 Modelagem acontece em Fusion/OnShape/Bambu Studio. (P-6 — construir kernel
 geométrico não é complexidade justificada.)

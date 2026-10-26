@@ -39,6 +39,10 @@ elif db_uri.startswith("sqlite:///"):
     if not os.path.isabs(rel_path):
         db_uri = f"sqlite:///{os.path.abspath(os.path.join(BASE_DIR, rel_path))}"
 
+# Clone novo não tem a pasta do SQLite (instance/ é ignorada pelo git): cria antes de abrir o banco.
+if db_uri.startswith("sqlite:///"):
+    os.makedirs(os.path.dirname(db_uri.replace("sqlite:///", "")), exist_ok=True)
+
 app.config['SQLALCHEMY_DATABASE_URI'] = db_uri
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
@@ -83,7 +87,7 @@ def register():
             user_id=new_user.id,
             board_type="Raspberry Pi 4",
             circuit_data={"nodes": [], "edges": []},
-            code_content="# Maker Labs PaaS - Escreva seu código aqui\nimport time\nprint('Simulação iniciada!')"
+            code_content="# Artifex - Escreva seu código aqui\nimport time\nprint('Simulação iniciada!')"
         )
         db.session.add(default_proj)
         db.session.commit()
@@ -311,7 +315,7 @@ def get_commissioned_installer(script_uuid):
 
     installer_bash = f"""#!/bin/bash
 set -euo pipefail
-echo "🚀 Maker Lab PaaS — Comissionamento Físico ({record.target.upper()})"
+echo "🚀 Artifex — Comissionamento Físico ({record.target.upper()})"
 echo "=========================================================="
 TMP_FILE=$(mktemp /tmp/maker_script_XXXXXX.py)
 trap 'rm -f "$TMP_FILE"' EXIT
@@ -336,4 +340,5 @@ python3 "$TMP_FILE"
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
-    app.run(host='0.0.0.0', port=5000)
+    # PORT permite mudar a porta quando a 5000 já está em uso (o frontend aponta para ela via VITE_API_URL)
+    app.run(host='0.0.0.0', port=int(os.environ.get("PORT", "5000")))
