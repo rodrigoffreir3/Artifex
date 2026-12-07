@@ -9,3 +9,4 @@ codigo_reutilizavel/__pycache__/
 .env
 .env.*
 runtime/*.csv
+DECISOES.md

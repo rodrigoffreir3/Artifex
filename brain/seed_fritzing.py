@@ -1,4 +1,5 @@
 import os
+import sys
 import zipfile
 try:
     from brain.simulation_gateway import db, app, Component, Project
@@ -6,13 +7,17 @@ except ImportError:
     from simulation_gateway import db, app, Component, Project
 from models import User
 
-def seed_curated_database():
-    zip_path = os.path.expanduser(r"~\Downloads\fritzing fritzing-parts develop svg-core_breadboard.zip")
-    public_parts_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend", "public", "parts"))
-    os.makedirs(public_parts_dir, exist_ok=True)
+# Mapeia nomes curtos criados por seed_lab.py para os nomes curados,
+# evitando duplicatas na restauracao incremental do catalogo.
+_LEGACY_NAME_ALIASES = {
+    "LED Vermelho": "LED Vermelho 5mm",
+    "Protoboard": "Protoboard Completa",
+    "LDR": "LDR (Fotoresistor)",
+    "DHT11": "DHT11 (Temp & Umidade)",
+}
 
-    # 1. Catálogo Curado Premium (Placas, Shields, Sensores, Atuadores e Passivos)
-    curated_items = [
+# Catálogo Curado Premium (54 componentes: placas, shields, sensores, atuadores e passivos)
+CURATED_ITEMS = [
         # === PLACAS E MICROCONTROLADORES ===
         {
             "name": "Arduino Uno R3",
@@ -410,29 +415,105 @@ def seed_curated_database():
             "svg_file": "NCP1400_5V_Step-Up_v11_breadboard.svg",
             "footprint": {"width_mm": 20.0, "height_mm": 12.0, "depth_mm": 5.0, "mount_holes": [], "hole_diameter_mm": 0.0}
         }
-    ]
+]
 
-    # 2. Extrair os arquivos SVG do Zip para frontend/public/parts/
-    extracted_count = 0
-    with zipfile.ZipFile(zip_path, 'r') as z:
-        zip_names = {os.path.basename(f): f for f in z.namelist()}
-        
-        for item in curated_items:
+
+def _resolve_catalog_items(public_parts_dir=None, zip_path=None):
+    """Resolve image_url usando SVGs ja presentes em frontend/public/parts/ (ou extraindo do zip se existir)."""
+    if public_parts_dir is None:
+        public_parts_dir = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "frontend", "public", "parts")
+        )
+    os.makedirs(public_parts_dir, exist_ok=True)
+
+    resolved = [dict(item) for item in CURATED_ITEMS]
+    zip_names = {}
+    zip_handle = None
+
+    if zip_path and os.path.isfile(zip_path):
+        zip_handle = zipfile.ZipFile(zip_path, "r")
+        zip_names = {os.path.basename(f): f for f in zip_handle.namelist()}
+
+    try:
+        for item in resolved:
             svg_file = item.get("svg_file")
-            if svg_file:
-                if svg_file in zip_names:
-                    src_zip_entry = zip_names[svg_file]
-                    dest_file_path = os.path.join(public_parts_dir, svg_file)
-                    with z.open(src_zip_entry) as source, open(dest_file_path, "wb") as target:
-                        target.write(source.read())
-                    item["image_url"] = f"/parts/{svg_file}"
-                    extracted_count += 1
-                else:
-                    print(f"⚠️ Aviso: SVG {svg_file} não encontrado no zip.")
+            if not svg_file:
+                continue
+            dest_file_path = os.path.join(public_parts_dir, svg_file)
+            if os.path.isfile(dest_file_path):
+                item["image_url"] = f"/parts/{svg_file}"
+            elif zip_handle is not None and svg_file in zip_names:
+                with zip_handle.open(zip_names[svg_file]) as source, open(dest_file_path, "wb") as target:
+                    target.write(source.read())
+                item["image_url"] = f"/parts/{svg_file}"
+            else:
+                print(f"⚠️ Aviso: SVG {svg_file} não encontrado em {public_parts_dir}.")
+    finally:
+        if zip_handle is not None:
+            zip_handle.close()
 
-    print(f"[OK] Extraidos {extracted_count} arquivos SVG para {public_parts_dir}")
+    return resolved
 
-    # 3. Salvar no Banco de Dados SQLite / Postgres
+
+def sync_curated_catalog(public_parts_dir=None, zip_path=None):
+    """
+    Insere incrementalmente os 54 componentes curados sem apagar usuários nem projetos.
+    Idempotente: normaliza nomes curtos legados de seed_lab.py e insere apenas o que falta.
+    Retorna dict com contadores {'inserted', 'updated', 'total'}.
+    """
+    items = _resolve_catalog_items(public_parts_dir=public_parts_dir, zip_path=zip_path)
+    inserted = 0
+    updated = 0
+
+    with app.app_context():
+        db.create_all()
+        existing_components = db.session.query(Component).all()
+        by_name = {c.name: c for c in existing_components}
+
+        # Normaliza nomes curtos do seed_lab.py in-place (sem duplicar registros)
+        for legacy_name, curated_name in _LEGACY_NAME_ALIASES.items():
+            if legacy_name in by_name and curated_name not in by_name:
+                comp = by_name.pop(legacy_name)
+                comp.name = curated_name
+                by_name[curated_name] = comp
+                updated += 1
+
+        for item in items:
+            existing = by_name.get(item["name"])
+            if existing is None:
+                db.session.add(
+                    Component(
+                        name=item["name"],
+                        category=item["category"],
+                        spec_sheet=item["spec_sheet"],
+                        image_url=item.get("image_url"),
+                        footprint=item.get("footprint"),
+                    )
+                )
+                inserted += 1
+            else:
+                changed = False
+                if not existing.image_url and item.get("image_url"):
+                    existing.image_url = item["image_url"]
+                    changed = True
+                if not existing.footprint and item.get("footprint"):
+                    existing.footprint = item["footprint"]
+                    changed = True
+                if changed:
+                    updated += 1
+
+        db.session.commit()
+        total = db.session.query(Component).count()
+
+    print(f"[OK] Catálogo sincronizado: +{inserted} inseridos, {updated} atualizados, {total} total.")
+    return {"inserted": inserted, "updated": updated, "total": total}
+
+
+def seed_curated_database():
+    """Reset destrutivo completo (apenas para dev local com --reset)."""
+    zip_path = os.path.expanduser(r"~\Downloads\fritzing fritzing-parts develop svg-core_breadboard.zip")
+    items = _resolve_catalog_items(zip_path=zip_path)
+
     with app.app_context():
         db.create_all()
 
@@ -448,21 +529,18 @@ def seed_curated_database():
         db.session.add(admin_user)
         db.session.flush()
 
-        # Criar Componentes
-        comp_models = []
-        for item in curated_items:
-            c = Component(
+        comp_models = [
+            Component(
                 name=item["name"],
                 category=item["category"],
                 spec_sheet=item["spec_sheet"],
                 image_url=item.get("image_url"),
                 footprint=item.get("footprint")
             )
-            comp_models.append(c)
-
+            for item in items
+        ]
         db.session.add_all(comp_models)
 
-        # Projeto inicial padrão
         project = Project(
             name="Estúdio Inicial",
             description="Ambiente premium de simulação maker e robótica.",
@@ -486,5 +564,9 @@ def seed_curated_database():
         db.session.commit()
         print(f"[OK] Sucesso: {len(comp_models)} componentes curados foram cadastrados no banco de dados!")
 
+
 if __name__ == '__main__':
-    seed_curated_database()
+    if "--reset" in sys.argv:
+        seed_curated_database()
+    else:
+        sync_curated_catalog()

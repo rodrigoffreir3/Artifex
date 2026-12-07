@@ -40,7 +40,11 @@ def test_e2e_digital_twin_websocket_protocol():
         ws_uri = f"ws://{host}:{port}"
 
         try:
-            async with websockets.connect(ws_uri) as client_ws:
+            import inspect
+            connect_kwargs = {}
+            if "proxy" in inspect.signature(websockets.connect).parameters:
+                connect_kwargs["proxy"] = None
+            async with websockets.connect(ws_uri, **connect_kwargs) as client_ws:
                 # 1. Recebe status inicial com physical_state (SPEC-022)
                 msg_status_raw = await asyncio.wait_for(client_ws.recv(), timeout=2.0)
                 msg_status = json.loads(msg_status_raw)

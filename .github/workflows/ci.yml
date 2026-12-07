@@ -21,15 +21,38 @@ jobs:
           cd maker-orchestrator
           go test -v ./...
 
-  python-ast-validation:
-    name: Python AST & Security Validation
+  python-tests:
+    name: Python Backend, Commissioning & Twin Tests (pytest)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - name: Validate Sandbox Security Tests
-        run: |
-          python3 -m unittest discover -s . -p "test_*.py" || true
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install Python Dependencies
+        run: pip install -r requirements.txt
+      - name: Run Pytest Suite
+        run: pytest -v
+
+  frontend-tests:
+    name: Frontend Tests (Vitest) & Build (Vite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Run Vitest Suite
+        working-directory: frontend
+        run: npm test
+      - name: Build Production Bundle
+        working-directory: frontend
+        run: npm run build
