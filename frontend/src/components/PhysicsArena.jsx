@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Matter from 'matter-js';
+import { RotateCcw } from 'lucide-react';
 import { useMakerStore } from '../store/useMakerStore';
-import { motorsToForces } from '../utils/physicsUtils';
+import { INITIAL_ROBOT_POSE, motorsToForces, resetRobotBody } from '../utils/physicsUtils';
 
 // Algoritmo matemático para intersecção de dois segmentos de reta (Raycasting preciso)
 function lineIntersection(p1, p2, p3, p4) {
@@ -27,6 +28,7 @@ const PhysicsArena = ({ nodes = [], onSensorDistanceChange }) => {
   const renderRef = useRef(null);
   const runnerRef = useRef(null);
   const robotRef = useRef(null);
+  const initialPoseRef = useRef(INITIAL_ROBOT_POSE);
   
   const [sensorDistance, setSensorDistance] = useState(300.0);
   
@@ -101,6 +103,7 @@ const PhysicsArena = ({ nodes = [], onSensorDistanceChange }) => {
       mass: 5
     });
     robotRef.current = robot;
+    initialPoseRef.current = { x: robot.position.x, y: robot.position.y, angle: 0 };
 
     World.add(engine.world, [...walls, ...obstacles, robot]);
 
@@ -251,11 +254,29 @@ const PhysicsArena = ({ nodes = [], onSensorDistanceChange }) => {
   // durante a simulação e devolvia o robô ao ponto de partida, então ele nunca saía do lugar.
   }, [isSensorActive]);
 
+  const handleResetRobot = useCallback(() => {
+    const resetDone = resetRobotBody(Matter.Body, robotRef.current, initialPoseRef.current);
+    if (!resetDone) return;
+    // Força reemissão imediata da leitura do sonar na nova posição inicial
+    lastSentTimeRef.current = 0;
+    lastSentValueRef.current = -1;
+  }, []);
+
   return (
     <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 border-r border-slate-800 relative">
       <div className="flex items-center justify-between w-[400px] mb-2 px-2">
         <h3 className="text-emerald-500 font-bold uppercase text-xs tracking-widest">Arena de Física 2D</h3>
-        <span className="text-[10px] text-slate-500 uppercase font-mono tracking-tighter">Matter.js Engine</span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleResetRobot}
+            className="flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:border-emerald-500/40 text-[10px] font-mono font-bold uppercase transition-colors cursor-pointer active:scale-95"
+            title="Reposicionar o robô no ponto inicial da Arena 2D"
+          >
+            <RotateCcw size={11} className="text-emerald-400" /> Reiniciar Robô
+          </button>
+          <span className="text-[10px] text-slate-500 uppercase font-mono tracking-tighter">Matter.js</span>
+        </div>
       </div>
       <div ref={sceneRef} className="rounded-lg overflow-hidden border-2 border-slate-700 shadow-[0_0_20px_rgba(16,185,129,0.15)] bg-slate-900 relative" style={{ width: 400, height: 600 }}>
         {/* Painel do Sensor de Distância integrado na tela da Arena */}

@@ -1,5 +1,10 @@
-import { describe, it, expect } from 'vitest';
-import { mapPwmToForce, motorsToForces } from '../utils/physicsUtils';
+import { describe, it, expect, vi } from 'vitest';
+import {
+  INITIAL_ROBOT_POSE,
+  mapPwmToForce,
+  motorsToForces,
+  resetRobotBody,
+} from '../utils/physicsUtils';
 
 describe('physicsUtils: mapPwmToForce', () => {
   const MAX_FORCE = 0.005;
@@ -33,5 +38,32 @@ describe('physicsUtils: motorsToForces', () => {
     expect(motorsToForces({ left: 180, right: 180 })).toEqual({ left: mapPwmToForce(180), right: mapPwmToForce(180) });
     expect(motorsToForces(undefined)).toEqual({ left: 0, right: 0 });
     expect(motorsToForces({ left: 'x', right: null })).toEqual({ left: 0, right: 0 });
+  });
+});
+
+describe('physicsUtils: resetRobotBody', () => {
+  it('reposiciona o robô na pose inicial e zera velocidades linear e angular', () => {
+    const bodyApi = {
+      setPosition: vi.fn(),
+      setAngle: vi.fn(),
+      setVelocity: vi.fn(),
+      setAngularVelocity: vi.fn(),
+    };
+    const fakeRobot = { id: 'robot-1' };
+
+    const ok = resetRobotBody(bodyApi, fakeRobot);
+    expect(ok).toBe(true);
+    expect(bodyApi.setPosition).toHaveBeenCalledWith(fakeRobot, {
+      x: INITIAL_ROBOT_POSE.x,
+      y: INITIAL_ROBOT_POSE.y,
+    });
+    expect(bodyApi.setAngle).toHaveBeenCalledWith(fakeRobot, INITIAL_ROBOT_POSE.angle);
+    expect(bodyApi.setVelocity).toHaveBeenCalledWith(fakeRobot, { x: 0, y: 0 });
+    expect(bodyApi.setAngularVelocity).toHaveBeenCalledWith(fakeRobot, 0);
+  });
+
+  it('retorna false com segurança se o corpo do robô ainda não foi montado', () => {
+    expect(resetRobotBody(null, null)).toBe(false);
+    expect(resetRobotBody({ setPosition: vi.fn() }, null)).toBe(false);
   });
 });

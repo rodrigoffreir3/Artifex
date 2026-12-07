@@ -37,3 +37,22 @@ export const motorsToForces = (motors) => ({
   left: mapPwmToForce(motors?.left),
   right: mapPwmToForce(motors?.right),
 });
+
+export const INITIAL_ROBOT_POSE = Object.freeze({
+  x: 200,
+  y: 500,
+  angle: 0,
+});
+
+/**
+ * Reposiciona o corpo físico do robô na Arena 2D para a pose inicial,
+ * zerando velocidade linear e angular sem precisar recarregar a página.
+ */
+export const resetRobotBody = (bodyApi, robot, pose = INITIAL_ROBOT_POSE) => {
+  if (!bodyApi || !robot) return false;
+  bodyApi.setPosition(robot, { x: pose.x, y: pose.y });
+  bodyApi.setAngle(robot, pose.angle);
+  bodyApi.setVelocity(robot, { x: 0, y: 0 });
+  bodyApi.setAngularVelocity(robot, 0);
+  return true;
+};
