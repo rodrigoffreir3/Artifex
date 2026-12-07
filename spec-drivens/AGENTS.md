@@ -1,18 +1,13 @@
-# AGENTS.md — Manual operacional (v3)
+# AGENTS.md — Manual operacional (v4)
 
-Cole este arquivo como system prompt antes de qualquer sessão de trabalho
-com agentes Gemini Antigravity neste repositório.
+Leia este arquivo junto com `constitution.md` (v4) antes de qualquer sessão de trabalho neste repositório.
 
-## Contexto do projeto (mudou em v3)
+## Contexto do projeto (v4)
 
-**Artifex** é ferramenta **pessoal** do Rodrigo — não SaaS comercial.
-Uso real: projetar peças de robótica para impressão 3D (Bambu Lab A1),
-programar a eletrônica, validar em simulação (2D e 3D), comissionar no
-hardware quando fizer sentido. Comercialização só se alguém pedir depois.
+**Artifex** é uma **plataforma de referência (physical AI / robótica educacional)**.
+Uso real: projetar peças de robótica para impressão 3D (Bambu Lab A1), programar a eletrônica (Folha de Eventos + Python no Monaco), validar em simulação física 2D e dimensional 3D, e comissionar diretamente em hardware físico (**ESP32**, **Arduino Uno** e **Raspberry Pi**). Habilita demonstrações comerciais e licenciamento para cursos e escolas.
 
-Isso muda prioridade (auth simples > multi-tenant robusto, custo zero >
-infra sofisticada), **não muda o padrão de qualidade**. Os 8 princípios
-abaixo são vinculantes independente de ser produto pessoal ou comercial.
+A mudança de contexto para v4 **não** implica migração para multi-tenant (continua fora de escopo até decisão futura explícita). Os 8 princípios e as 12 decisões arquiteturais (D-001 a D-012) permanecem vinculantes.
 
 ## Os 8 princípios — protocolo de decisão do agente
 
@@ -36,115 +31,80 @@ Em dúvida sobre qual princípio prevalece, para e pergunta — não assume.
 
 Texto completo com exemplos: `constitution.md`.
 
-## Estado do repositório (referência: commit `cc51ea4`)
+## Estado atual do repositório
 
 ```
-maker-lab/
-├── .github/workflows/ci.yml
-├── maker-orchestrator/        # Go — WebSocket hub, Docker sandbox (alvo: reduzir após SPEC-012)
-│   └── hub/client.go          # 511 linhas — protocolo, ast_guard call, docker spawn
+Artifex/
+├── .github/workflows/ci.yml       # Go + Pytest + Vitest + Vite build (fail-closed)
+├── pytest.ini                     # Coleta isolada em tests/
 ├── brain/
-│   ├── simulation_gateway.py  # Flask — API, catálogo, projetos, auth
-│   ├── auth.py                # JWT + bcrypt, sem fallback de secret (D-006)
-│   ├── ast_guard.py           # AST visitor real — alvo de reaproveito no Pyodide (SPEC-012)
-│   └── seed_lab.py            # catálogo: Arduino, Pi, LED, HC-SR04, Servo, Motor, Protoboard
-├── models.py                  # User, Project, Component
+│   ├── simulation_gateway.py      # Flask 3 — API, catálogo, projetos, auth, comissionamento
+│   ├── auth.py                    # JWT + bcrypt
+│   ├── seed_fritzing.py           # Sincronização incremental dos 54 componentes curados
+│   └── seed_lab.py                # Seed destrutivo mínimo (apenas dev/testes isolados)
+├── commissioning/
+│   ├── ast_guard.py               # AST visitor fail-closed (reaproveitado no Pyodide)
+│   ├── transpiler.py              # Roteamento de alvos: esp32, arduino_uno, raspberrypi
+│   ├── state_classifier.py        # Classificador de estado físico (IDLE/MOVING/unknown)
+│   └── targets/                   # esp32_shim.py, rpi_shim.py, arduino_uno_codegen.py, esp32_twin_firmware.py
+├── scripts/
+│   ├── flash_esp32.py             # Gravador USB ESP32 (SHA-256, ARTIFEX_API_URL / PORT)
+│   ├── flash_arduino.py           # Gravador USB Arduino Uno via arduino-cli / .ino (SHA-256)
+│   └── bridge_esp32.py            # Ponte Serial/WebSocket do Digital Twin (20Hz + --simulate)
+├── models.py                      # User, Project, Component, CommissionedScript
+├── maker-orchestrator/            # Go — legado fora do caminho crítico (mantido por P-8)
 ├── frontend/src/
-│   ├── App.jsx                # 1536 linhas — MONOLÍTICO, alvo de SPEC-013
-│   ├── components/
-│   │   ├── AuthModal.jsx
-│   │   └── PhysicsArena.jsx   # Arena 2D matter.js, raycast HC-SR04 funcional
-│   ├── config/pinDefaults.js
-│   ├── hooks/useWebSocket.js  # reconnect exponencial
-│   ├── store/useMakerStore.js # tem dívida: project_id || 1 (corrigir em SPEC-002)
-│   └── utils/validation.js, physicsUtils.js
+│   ├── App.jsx                    # Orquestração enxuta de workspace e auth
+│   ├── components/                # MakerStudio, Toolbar, Sidebar, PhysicsArena, Arena3D, EventSheet, CommissionModal
+│   ├── config/pinDefaults.js      # Única fonte de verdade de pinos (D-007)
+│   ├── hooks/                     # usePyodide.js, useDigitalTwin.js, useWebSocket.js
+│   ├── store/useMakerStore.js     # Estado volátil Zustand (D-004)
+│   ├── utils/                     # eventCodegen.js, electricalUtils.js, physicsUtils.js, footprintCollision.js, validation.js
+│   └── workers/pyodide.worker.js  # Execução Python WASM cooperativa
+└── tests/                         # Suíte Pytest com banco SQLite temporário isolado em conftest.py
 ```
 
 ## O que já está implementado (não reimplementar)
 
-- Docker sandbox com limites de recurso + timeout 30s (`context.WithTimeout`)
-- `ast_guard.py` — AST visitor real, não regex
-- JWT sem fallback de secret (`os.environ["JWT_SECRET"]`)
-- WebSocket reconnect exponencial, `CheckOrigin` respeitando `CORS_ORIGINS`
-- CI no GitHub Actions
-- Snap-to-grid 15px, handles invisíveis com hover
-- Arena 2D com raycast analítico, detecta HC-SR04 via `nodes` prop
-- Folha de Eventos com `print`, `sleep`, PIR — vocabulário parcial
+- Bancada React Flow em 5 abas (`Bancada`, `Folha de Eventos`, `Editor Monaco`, `Arena 2D`, `Arena 3D`) + terminal fixo
+- Painéis interativos de sensores (`HC-SR04`, `LDR`, `DHT11`, `PIR`) e proteção elétrica em tempo real
+- Folha de Eventos com codegen reativo para Python e sandbox Pyodide WASM + `ast_guard.py`
+- Arena 2D (`Matter.js`) com raycasting analítico, inicialização via `motorsToForces` e botão **Reiniciar Robô**
+- Arena 3D (`Three.js`) com importação STL, checagem AABB de footprints e exportação `.svg`
+- Persistência Flask + SQLAlchemy (`DATABASE_URL` Supabase com `NullPool` ou SQLite local com criação automática de `instance/`)
+- Comissionamento (`ESP32`, `Arduino Uno` `.ino` e `Raspberry Pi`) com AST Guard, SHA-256 e validade de 24h
+- Digital Twin bidirecional (`bridge_esp32.py` + `useDigitalTwin.js` + `state_classifier.py`)
+- Isolamento fail-closed do banco de testes em `tests/conftest.py` (nunca toca `instance/hardware.db`)
 
-## O que está pendente, por SPEC deste pacote
+## Regras de não tocar sem motivo explícito (P-8)
 
-| SPEC | O que resolve |
-|---|---|
-| SPEC-002 | LDR/DHT11/PIR completos + remove `project_id \|\| 1` |
-| SPEC-003 | Folha de Eventos — vocabulário completo, pinos configuráveis |
-| SPEC-008 | Banco Supabase (Postgres free tier) |
-| SPEC-012 | Sandbox → Pyodide (Python no browser, custo zero) |
-| SPEC-013 | Decompõe App.jsx monolítico |
-| SPEC-015 | Arena 3D — footprint de componentes × STL de chassi |
-| SPEC-016 | Workspace com abas (Construct 3 style) |
-| SPEC-017 | (backlog, não iniciar sem pedido explícito) Pop-out em janela nativa |
+- Identificadores internos legados preservados de propósito: `MakerStudio`, `MakerNode`, `useMakerStore`, chaves do navegador (`maker_token`, `maker_username`, `maker_auth_logout`), pasta `maker-orchestrator` e textos históricos em `spec-drivens/SPEC-*`.
+- `forbiddenPatterns` / `FORBIDDEN_BUILTINS` do `ast_guard` — crescer é seguro, encolher exige justificativa de segurança por escrito.
+- Contrato do mock GPIO (`digitalRead`, `analogRead`, `digitalWrite`, `analogWrite`, `pwmWrite`, `GPIO.*`) — adicionar é compatível, mudar assinatura é breaking change.
+- Payload do protocolo `PIN_<n>_<tipo>_<valor>` — fonte da verdade é `useMakerStore.js`.
+- Schema do banco em `models.py` — mudança de campo existente exige migração documentada.
 
-## Ordem de execução recomendada
-
-```
-1. SPEC-013 + SPEC-016 juntas   (mesmo arquivo — App.jsx — fazer numa tacada)
-2. SPEC-002                      (painéis de sensores, corrige dívida)
-3. SPEC-003                      (Folha de Eventos completa)
-4. SPEC-012                      (Pyodide — muda arquitetura, exige ADR antes)
-5. SPEC-008                      (Supabase — independente, pode intercalar)
-6. SPEC-015                      (Arena 3D — depende de SPEC-016 já ter as abas)
-```
-
-## Protocolo de trabalho obrigatório
-
-1. Ler `constitution.md` (8 princípios + decisões arquiteturais) antes de
-   qualquer decisão.
-2. Branch `spec/<NNN>-<slug>` antes de tocar qualquer arquivo.
-3. Um commit por task da SPEC — nunca um commit gigante.
-4. **P-5 não é opcional**: toda task de bug fix inclui o teste que prova
-   o bug antes do fix. Toda task de feature inclui teste do caminho feliz
-   e de pelo menos um caso de borda/erro.
-5. Rodar a seção "Validação" da SPEC após cada commit.
-6. PR só fecha com toda a "Definição de Pronto" marcada.
-7. Decisão não coberta pela SPEC ou constituição: **parar, abrir issue**,
-   não decidir sozinho e seguir.
-8. Mudança de stack ou contrato entre camadas: ADR primeiro, aprovado em
-   PR separado, **antes** da SPEC que depende dele.
-
-## Regras de não tocar sem motivo explícito na SPEC (P-8)
-
-- `forbiddenPatterns` / `FORBIDDEN_BUILTINS` do ast_guard — crescer é
-  seguro, encolher exige justificativa de segurança por escrito.
-- Contrato do mock GPIO (`digitalRead`, `analogRead`, `digitalWrite`,
-  `pwmWrite`, `GPIO.*`) — adicionar é compatível, mudar assinatura é
-  breaking change.
-- Payload do protocolo `PIN_<n>_<tipo>_<valor>` — fonte da verdade é
-  `useMakerStore.js`.
-- Schema do banco em `models.py` — mudança de campo existente exige
-  migração documentada.
-
-## Health checks
+## Health checks e testes
 
 ```bash
-python3 brain/simulation_gateway.py   # porta 5000
-go run ./maker-orchestrator           # porta 8080 (até SPEC-012 reduzir)
-cd frontend && npm run dev             # porta 5173
+# Backend (use PORT alternativa se a porta 5000 estiver ocupada na máquina)
+PORT=5001 python brain/simulation_gateway.py
 
-curl -s http://localhost:5000/components | python3 -m json.tool | head -20
-curl -s http://localhost:8080/status
+# Frontend (acessar via http://localhost:5173, não 127.0.0.1, por conta do CORS)
+cd frontend && VITE_API_URL=http://localhost:5001 npm run dev
 
-cd maker-orchestrator && go test ./...
-python3 -m unittest discover -s . -p "test_*.py"
+# Restaurar/sincronizar catálogo de 54 componentes sem apagar usuários/projetos
+python brain/seed_fritzing.py
+
+# Suítes completas (sempre executadas no CI)
+pytest -v
 cd frontend && npm test && npm run build
+cd maker-orchestrator && go test -v ./...
 ```
 
 ## Estilo (aplicação prática de P-1 e P-2)
 
-- **Go**: `gofmt`, erros sempre tratados (nunca `_` sem comentário
-  explicando por quê), goroutines com cleanup claro.
-- **Python**: `black` + `ruff`, type hints em funções públicas, sem
-  `import *`, sem `except: pass`.
-- **React**: functional components + hooks, Tailwind primeiro, sem `any`
-  se algum dia migrar para TS.
-- **Commits**: imperativo, português, escopo prefixado — ex:
-  `feat(frontend): adiciona LDRPanel com validação de range`.
+- **Go**: `gofmt`, erros sempre tratados (nunca `_` sem comentário explicando por quê), goroutines com cleanup claro.
+- **Python**: type hints em funções públicas, sem `import *`, sem `except: pass`.
+- **React**: functional components + hooks, Tailwind primeiro, botões de ação primária com `shrink-0 whitespace-nowrap`.
+- **Commits**: imperativo, português, escopo prefixado — ex: `feat(commissioning): adiciona transpilador para Arduino Uno (.ino)`. Somente commitar/enviar push quando solicitado explicitamente.

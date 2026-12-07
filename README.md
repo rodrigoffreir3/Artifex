@@ -26,8 +26,8 @@ O **Artifex** é a primeira plataforma educacional que **fecha o ciclo completo 
    - Cinemática de robô de duas rodas e raycasting de sonar HC-SR04 com detecção de obstáculos e colisão.
 5. **Arena 3D (Three.js)**:
    - Validação dimensional: importe o arquivo `.stl` do seu chassi 3D, sobreponha footprints de componentes reais e exporte gabaritos de furação em `.svg`.
-6. **🚀 Comissionamento Físico em 1-Clique (ESP32 / MicroPython)**:
-   - Valida o código, calcula o hash criptográfico **SHA-256**, transpila para a API nativa da placa e grava via cabo USB (`flash_esp32.py`).
+6. **🚀 Comissionamento Físico (ESP32 / Arduino Uno / Raspberry Pi)**:
+   - Valida o código no **AST Guard**, calcula o hash criptográfico **SHA-256**, transpila para MicroPython (ESP32), C++ `.ino` (Arduino Uno) ou CPython (Raspberry Pi) e gera o comando de gravação (`flash_esp32.py`, `flash_arduino.py` ou `curl | bash`).
 7. **🟢 Digital Twin Bidirecional (Tempo Real @ 20Hz)**:
    - Sensores físicos reais conectados à placa ESP32 alimentam o robô simulado na tela.
    - Motores comandados no simulador acionam atuadores reais na bancada.
@@ -45,8 +45,8 @@ O **Artifex** é a primeira plataforma educacional que **fecha o ciclo completo 
 
 ```bash
 # Clone o repositório
-git clone https://github.com/rodrigoffreir3/Maker-Lab-PaaS.git
-cd Maker-Lab-PaaS
+git clone https://github.com/rodrigoffreir3/Artifex.git
+cd Artifex
 
 # 1. Inicie o Frontend
 cd frontend
@@ -58,7 +58,7 @@ npm run dev
 # Em outro terminal na raiz do projeto:
 pip install -r requirements.txt
 python brain/simulation_gateway.py
-# Backend ativo em http://localhost:5000
+# Backend ativo em http://localhost:5000 (ou defina PORT=5001 e VITE_API_URL=http://localhost:5001)
 ```
 
 ---
@@ -86,20 +86,21 @@ Para conectar o simulador a uma placa física **ESP32**:
 ## 📁 Arquitetura do Projeto
 
 ```
-Maker-Lab-PaaS/
+Artifex/
 ├── brain/                   # API Gateway Flask, Autenticação JWT e Rotas de Projetos
-├── commissioning/           # Shims de Hardware (ESP32 MicroPython, RPi), AST Guard e Transpilador
-│   ├── targets/             # esp32_shim.py, rpi_shim.py, esp32_twin_firmware.py
+├── commissioning/           # Shims de Hardware (ESP32, RPi), Transpilador Arduino Uno (.ino) e AST Guard
+│   ├── targets/             # esp32_shim.py, rpi_shim.py, arduino_uno_codegen.py, esp32_twin_firmware.py
 │   ├── ast_guard.py         # Sandbox e validador de segurança estática
-│   └── transpiler.py        # Injeção de shims e limpeza de imports simulados
+│   └── transpiler.py        # Roteamento de alvos, injeção de shims e geração .ino
 ├── frontend/                # Interface React 19 + Vite + TailwindCSS
 │   ├── src/components/      # MakerStudio, Arena3D, PhysicsArena, EventSheet, CommissionModal
 │   ├── src/hooks/           # usePyodide.js (WASM), useDigitalTwin.js (WebSocket 20Hz)
 │   └── src/workers/         # pyodide.worker.js (Worker com loop cooperativo assíncrono)
 ├── scripts/                 # Utilitários de gravação e ponte serial
-│   ├── flash_esp32.py       # Gravador USB com validação SHA-256
+│   ├── flash_esp32.py       # Gravador USB ESP32 com validação SHA-256 (suporta ARTIFEX_API_URL / PORT)
+│   ├── flash_arduino.py     # Gravador USB Arduino Uno via arduino-cli com validação SHA-256
 │   └── bridge_esp32.py      # Ponte Serial/WebSocket bidirecional
-├── spec-drivens/            # Especificações formais e Constituição do sistema
+├── spec-drivens/            # Especificações formais e Constituição do sistema (v4)
 └── tests/                   # Bateria completa de testes automatizados (Pytest & Vitest)
 ```
 
