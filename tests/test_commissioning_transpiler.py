@@ -5,6 +5,7 @@ from pathlib import Path
 def test_targets_exist():
     assert 'esp32' in TARGETS
     assert 'raspberrypi' in TARGETS
+    assert 'arduino_uno' in TARGETS
     for target, filename in TARGETS.items():
         shim_path = Path(__file__).parent.parent / 'commissioning' / 'targets' / filename
         assert shim_path.exists(), f"Shim {filename} deve existir para {target}"
@@ -87,8 +88,62 @@ while True:
 
 def test_transpile_invalid_target():
     with pytest.raises(ValueError) as exc:
-        transpile("print(1)", "arduino")
-    assert "Alvo desconhecido: 'arduino'" in str(exc.value)
+        transpile("print(1)", "placa_invalida")
+    assert "Alvo desconhecido: 'placa_invalida'" in str(exc.value)
+
+
+def test_transpile_arduino_uno_event_sheet_pattern():
+    """Valida transpilação real do código gerado pela Folha de Eventos para sketch .ino."""
+    user_code = """
+import RPi.GPIO as GPIO
+import time
+
+_t0 = time.time()
+print("Iniciando controle por Folha de Eventos...")
+
+while True:
+    try:
+        if analogRead(11) < 20:
+            analogWrite(9, 0)
+            analogWrite(10, 0)
+            digitalWrite(13, 1)
+            print("Obstáculo detectado")
+        else:
+            analogWrite(9, 180)
+            analogWrite(10, 180)
+            digitalWrite(13, 0)
+        if (time.time() - _t0) * 1000 >= 500:
+            _t0 = time.time()
+        time.sleep(0.05)
+    except KeyboardInterrupt:
+        break
+"""
+    ino = transpile(user_code, 'arduino_uno')
+    assert "#include <Arduino.h>" in ino
+    assert "void setup()" in ino
+    assert "void loop()" in ino
+    assert "Serial.begin(9600);" in ino
+    assert "double _t0 = 0;" in ino
+    assert "artifexAnalogRead((int)(11))" in ino
+    assert "artifexAnalogWrite((int)(9), 0);" in ino
+    assert "artifexDigitalWrite((int)(13), (int)(1));" in ino
+    assert 'Serial.println("Obstáculo detectado");' in ino
+    assert "artifexDelaySeconds(0.05);" in ino
+
+
+def test_transpile_arduino_uno_for_range_and_fail_closed():
+    loop_code = """
+import time
+for i in range(0, 255, 51):
+    analogWrite(9, i)
+    time.sleep(0.1)
+"""
+    ino = transpile(loop_code, 'arduino_uno')
+    assert "for (int i = (int)(0); i < (int)(255); i += (int)(51))" in ino
+
+    # Construção Python não suportada deve falhar alto (fail-closed, P-4 / P-7)
+    with pytest.raises(ValueError, match="não suportada"):
+        transpile("class Robot:\n    pass\n", "arduino_uno")
 
 def test_strip_mock_imports():
     code = """import RPi.GPIO as GPIO

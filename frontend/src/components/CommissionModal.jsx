@@ -2,8 +2,32 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Cpu, Copy, Check, Download, AlertTriangle, ShieldCheck, Terminal, X } from 'lucide-react';
 import api from '../services/api';
 
+const TARGET_META = {
+  esp32: {
+    label: 'MicroPython',
+    filename: 'main.py',
+    mime: 'text/x-python',
+    terminalTitle: 'Execute no Terminal do seu Notebook:',
+    downloadLabel: 'Baixar Arquivo .py',
+  },
+  arduino_uno: {
+    label: 'C++ (.ino)',
+    filename: 'artifex_uno.ino',
+    mime: 'text/x-c++src',
+    terminalTitle: 'Execute no Terminal do seu Notebook (arduino-cli) ou baixe o .ino:',
+    downloadLabel: 'Baixar Sketch .ino',
+  },
+  raspberrypi: {
+    label: 'CPython',
+    filename: 'maker_hardware.py',
+    mime: 'text/x-python',
+    terminalTitle: 'Execute no Terminal do Raspberry Pi:',
+    downloadLabel: 'Baixar Arquivo .py',
+  },
+};
+
 export const CommissionModal = ({ isOpen, onClose, activeProjectId, code, onLog }) => {
-  const [target, setTarget] = useState('esp32'); // 'esp32' | 'raspberrypi'
+  const [target, setTarget] = useState('esp32'); // 'esp32' | 'arduino_uno' | 'raspberrypi'
   const [loading, setLoading] = useState(false);
   const [commissionData, setCommissionData] = useState(null);
   const [error, setError] = useState(null);
@@ -64,13 +88,15 @@ export const CommissionModal = ({ isOpen, onClose, activeProjectId, code, onLog 
     }
   };
 
+  const currentTargetMeta = TARGET_META[target] || TARGET_META.esp32;
+
   const handleDownloadPy = () => {
     if (commissionData?.device_code) {
-      const blob = new Blob([commissionData.device_code], { type: 'text/x-python' });
+      const blob = new Blob([commissionData.device_code], { type: currentTargetMeta.mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = target === 'esp32' ? 'main.py' : 'maker_hardware.py';
+      a.download = currentTargetMeta.filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -112,7 +138,7 @@ export const CommissionModal = ({ isOpen, onClose, activeProjectId, code, onLog 
             <label className="text-[10px] font-mono uppercase tracking-widest text-slate-400 font-bold block mb-2">
               Selecione o Hardware Alvo:
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={() => setTarget('esp32')}
@@ -122,12 +148,30 @@ export const CommissionModal = ({ isOpen, onClose, activeProjectId, code, onLog 
                     : 'bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400'
                 }`}
               >
-                <div className={`p-2 rounded-lg ${target === 'esp32' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'}`}>
+                <div className={`p-2 rounded-lg shrink-0 ${target === 'esp32' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'}`}>
                   <Cpu size={20} />
                 </div>
-                <div>
-                  <div className="text-xs font-bold text-slate-200">ESP32 (MicroPython)</div>
-                  <div className="text-[9px] text-slate-400 font-mono">Cabo USB Serial • ADC 0-1023</div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-200 truncate">ESP32 (MicroPython)</div>
+                  <div className="text-[9px] text-slate-400 font-mono">USB Serial • ADC 0-1023</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTarget('arduino_uno')}
+                className={`p-3 rounded-xl border flex items-center gap-3 transition-all cursor-pointer text-left ${
+                  target === 'arduino_uno'
+                    ? 'bg-cyan-950/40 border-cyan-500/80 shadow-[0_0_15px_rgba(6,182,212,0.15)] text-cyan-300'
+                    : 'bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400'
+                }`}
+              >
+                <div className={`p-2 rounded-lg shrink-0 ${target === 'arduino_uno' ? 'bg-cyan-500/20 text-cyan-400' : 'bg-slate-800 text-slate-400'}`}>
+                  <Cpu size={20} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-200 truncate">Arduino Uno (C++ .ino)</div>
+                  <div className="text-[9px] text-slate-400 font-mono">USB • arduino-cli / IDE</div>
                 </div>
               </button>
 
@@ -140,11 +184,11 @@ export const CommissionModal = ({ isOpen, onClose, activeProjectId, code, onLog 
                     : 'bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400'
                 }`}
               >
-                <div className={`p-2 rounded-lg ${target === 'raspberrypi' ? 'bg-indigo-500/20 text-indigo-400' : 'bg-slate-800 text-slate-400'}`}>
+                <div className={`p-2 rounded-lg shrink-0 ${target === 'raspberrypi' ? 'bg-indigo-500/20 text-indigo-400' : 'bg-slate-800 text-slate-400'}`}>
                   <Terminal size={20} />
                 </div>
-                <div>
-                  <div className="text-xs font-bold text-slate-200">Raspberry Pi (CPython)</div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-200 truncate">Raspberry Pi (CPython)</div>
                   <div className="text-[9px] text-slate-400 font-mono">Via Rede • curl | bash</div>
                 </div>
               </button>
@@ -211,19 +255,19 @@ export const CommissionModal = ({ isOpen, onClose, activeProjectId, code, onLog 
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  📝 Código Transpilado ({target === 'esp32' ? 'MicroPython' : 'CPython'})
+                  📝 Código Transpilado ({currentTargetMeta.label})
                 </button>
               </div>
 
               {activeTab === 'command' ? (
                 <div className="bg-slate-950 rounded-xl border border-slate-800 p-4 flex flex-col gap-3">
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center gap-2">
                     <span className="text-[10px] text-slate-400 font-mono uppercase font-bold">
-                      {target === 'esp32' ? 'Execute no Terminal do seu Notebook:' : 'Execute no Terminal do Raspberry Pi:'}
+                      {currentTargetMeta.terminalTitle}
                     </span>
                     <button
                       onClick={handleCopyCommand}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-[10px] font-mono uppercase flex items-center gap-1 cursor-pointer transition-all shadow-md active:scale-95"
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-[10px] font-mono uppercase flex items-center gap-1 cursor-pointer transition-all shadow-md active:scale-95 shrink-0"
                     >
                       {copiedCmd ? <Check size={12} /> : <Copy size={12} />}
                       {copiedCmd ? "Comando Copiado!" : "Copiar Comando"}
@@ -240,6 +284,11 @@ export const CommissionModal = ({ isOpen, onClose, activeProjectId, code, onLog 
                         <p>💡 <b>Como funciona:</b> O script conecta ao ESP32 via USB com <code className="text-slate-300">mpremote</code>, valida o SHA-256 e grava como <code className="text-slate-300">:main.py</code>.</p>
                         <p>🔌 Certifique-se de que o ESP32 está conectado via cabo USB.</p>
                       </>
+                    ) : target === 'arduino_uno' ? (
+                      <>
+                        <p>💡 <b>Como funciona:</b> O Artifex transpila seu Python para C++ (<code className="text-slate-300">artifex_uno.ino</code>), valida o SHA-256 e grava via <code className="text-slate-300">arduino-cli</code> (informe <code className="text-slate-300">--port /dev/ttyACM0</code> ou <code className="text-slate-300">COM3</code>).</p>
+                        <p>📦 Prefere a Arduino IDE? Abra a aba <b>Código Transpilado</b> e clique em <b>Baixar Sketch .ino</b>.</p>
+                      </>
                     ) : (
                       <>
                         <p>💡 <b>Como funciona:</b> O comando baixa o script via rede, valida o SHA-256 de integridade e executa diretamente no Raspberry Pi.</p>
@@ -251,13 +300,13 @@ export const CommissionModal = ({ isOpen, onClose, activeProjectId, code, onLog 
                 <div className="bg-slate-950 rounded-xl border border-slate-800 p-4 flex flex-col gap-3">
                   <div className="flex justify-between items-center">
                     <span className="text-[10px] text-slate-400 font-mono uppercase font-bold">
-                      Arquivo pronto para gravação ({target === 'esp32' ? 'main.py' : 'maker_hardware.py'}):
+                      Arquivo pronto para gravação ({currentTargetMeta.filename}):
                     </span>
                     <button
                       onClick={handleDownloadPy}
                       className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded text-[10px] font-mono uppercase flex items-center gap-1 cursor-pointer transition-all active:scale-95"
                     >
-                      <Download size={12} /> Baixar Arquivo .py
+                      <Download size={12} /> {currentTargetMeta.downloadLabel}
                     </button>
                   </div>
                   <pre className="bg-black/80 p-3 rounded-lg text-[11px] font-mono text-slate-300 border border-slate-800 max-h-52 overflow-y-auto select-text whitespace-pre">

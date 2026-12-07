@@ -276,11 +276,16 @@ def commission_project(project_id):
         return jsonify({"status": "error", "message": f"Erro ao registrar comissionamento: {e}"}), 500
 
     base_url = request.host_url.rstrip('/')
-    flash_command = (
-        f"python scripts/flash_esp32.py --uuid {script_uuid} --sha256 {sha256}"
-        if target == 'esp32'
-        else f"curl -sSL {base_url}/commission/install/{script_uuid} | bash"
-    )
+    if target == 'esp32':
+        flash_command = (
+            f"python scripts/flash_esp32.py --uuid {script_uuid} --sha256 {sha256} --url {base_url}"
+        )
+    elif target == 'arduino_uno':
+        flash_command = (
+            f"python scripts/flash_arduino.py --uuid {script_uuid} --sha256 {sha256} --url {base_url}"
+        )
+    else:
+        flash_command = f"curl -sSL {base_url}/commission/install/{script_uuid} | bash"
 
     return jsonify({
         "status": "success",
@@ -300,7 +305,8 @@ def get_commissioned_script(script_uuid):
     if not record.active or datetime.utcnow() > record.expires_at:
         return jsonify({"status": "error", "message": "Script expirado ou inativo"}), 410
 
-    return Response(record.device_code, mimetype='text/x-python')
+    mimetype = 'text/x-c++src' if record.target == 'arduino_uno' else 'text/x-python'
+    return Response(record.device_code, mimetype=mimetype)
 
 @app.route('/commission/install/<script_uuid>', methods=['GET'])
 def get_commissioned_installer(script_uuid):

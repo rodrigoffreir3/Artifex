@@ -80,11 +80,35 @@ def test_commission_invalid_target(client):
     res = client.post(
         f'/commission/{client.proj_id}',
         headers={'Authorization': f'Bearer {client.token}'},
-        json={'target': 'arduino_uno'}
+        json={'target': 'placa_desconhecida'}
     )
     assert res.status_code == 400
     data = res.get_json()
     assert "Alvo desconhecido" in data['message']
+
+
+def test_commission_arduino_uno_success(client):
+    res = client.post(
+        f'/commission/{client.proj_id}',
+        headers={'Authorization': f'Bearer {client.token}'},
+        json={'target': 'arduino_uno'}
+    )
+    assert res.status_code == 201
+    data = res.get_json()
+    assert data['status'] == 'success'
+    assert data['target'] == 'arduino_uno'
+    assert '#include <Arduino.h>' in data['device_code']
+    assert 'artifexDigitalWrite((int)(2), (int)(1))' in data['device_code']
+    assert 'scripts/flash_arduino.py' in data['flash_command']
+    assert '--url ' in data['flash_command']
+
+    expected_sha = hashlib.sha256(data['device_code'].encode('utf-8')).hexdigest()
+    assert data['sha256'] == expected_sha
+
+    script_res = client.get(f"/commission/script/{data['uuid']}")
+    assert script_res.status_code == 200
+    assert 'text/x-c++src' in script_res.content_type
+    assert script_res.data.decode('utf-8') == data['device_code']
 
 def test_commission_esp32_success(client):
     res = client.post(
